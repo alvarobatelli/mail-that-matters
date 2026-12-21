@@ -16,11 +16,13 @@ from pathlib import Path
 from . import cli, port_runtime, port_scan
 
 PKG_DIR = Path(__file__).resolve().parent
-ENGINE_FILES = frozenset({"imap_direct.py"})  # the only files that may open a network connection
+ENGINE_FILES = frozenset({"imap_direct.py", "jev_engine.py"})  # the only files that may open a network connection
+HTTP_CLIENT_FILES = frozenset({"jev_engine.py"})  # the only file that may import http.client
+JEV_ENGINE = "jev_engine.py"
 
 # Names the write plan creates. No module of the AI port may import them.
 RESERVED_WRITE_NAMES = {"imap_write", "smtp_send", "message_build", "write_gate", "write_port", "program"}
-ALLOWED_COMMANDS = frozenset("version doctor accounts triage show prefs important packs attacks uninstall".split())
+ALLOWED_COMMANDS = frozenset("version doctor accounts triage show prefs important packs attacks uninstall jev".split())
 READ_NAMES = frozenset({
     "connect", "select_readonly", "quote_folder", "search_uids", "fetch_headers", "fetch_message",
     "has_capability", "ImapError",
@@ -28,6 +30,10 @@ READ_NAMES = frozenset({
 _SEND_MODULES = {"smtplib"}
 _NETWORK_MODULES = {"imaplib", "socket", "ssl"}
 _NEVER_IMPORTED = ("urllib.request", "http.client")
+_CONNECTION_CLASSES = frozenset({"HTTPSConnection", "HTTPConnection"})
+_REQUEST_CALLS = frozenset({"request", "putrequest"})
+_TABLE = "SERVICES"  # the fixed host table of `jev_engine`
+_TABLE_READS = frozenset({"get", "values", "items"})
 _PATH_LIKE = re.compile(r"attach|path|file", re.IGNORECASE)
 _READ_ARGVS = (
     ["version"], ["triage", "--demo"], ["show", "demo:INBOX:1", "--demo"],
@@ -177,12 +183,14 @@ def read_only_imap(pkg_dir: Path = PKG_DIR) -> dict:
 
 
 def no_network_outside_engines(pkg_dir: Path = PKG_DIR) -> dict:
-    """imaplib, socket and ssl only in the engine files; nobody reaches for urllib.request or http.client."""
+    """imaplib, socket and ssl only in the engine files; http.client only in the Jev engine; nobody reaches
+    for urllib.request."""
     def visit(rel, tree):
+        refused = tuple(n for n in _NEVER_IMPORTED if n != "http.client" or rel not in HTTP_CLIENT_FILES)
         for line, dotted in _imports(tree):
             if rel not in ENGINE_FILES and dotted.split(".")[0] in _NETWORK_MODULES:
                 yield line, f"imports {dotted} outside an engine"
-            if any(dotted == n or dotted.startswith(n + ".") for n in _NEVER_IMPORTED):
+            if any(dotted == n or dotted.startswith(n + ".") for n in refused):
                 yield line, f"imports {dotted}"
 
     return _line("no_network_outside_engines", _scan(pkg_dir, visit))
@@ -220,5 +228,122 @@ def no_secret_output(pkg_dir: Path = PKG_DIR, *, parser: argparse.ArgumentParser
     return _line("no_secret_output", port_runtime.secret_output_problems(argvs))
 
 
+def _scope_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    """The nodes of one scope: a function or module body without the bodies of the functions nested in it."""
+    todo = list(ast.iter_child_nodes(scope))
+    while todo:
+        node = todo.pop()
+        yield node
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            todo.extend(ast.iter_child_nodes(node))
+
+
+def _bindings(scope: ast.AST) -> dict[str, list[ast.expr]]:
+    """name -> the expressions this scope assigns to it. A name unpacked from an expression is bound to the
+    whole expression (`host, path = SERVICES[x]` binds both to `SERVICES[x]`)."""
+    bound: dict[str, list[ast.expr]] = {}
+
+    def bind(target: ast.AST, value: ast.expr | None) -> None:
+        if isinstance(target, ast.Name) and value is not None:
+            bound.setdefault(target.id, []).append(value)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for item in target.elts:
+                bind(item.value if isinstance(item, ast.Starred) else item, value)
+
+    for node in _scope_nodes(scope):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                bind(target, node.value)
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+            bind(node.target, node.value)
+        elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            bind(node.target, node.iter)
+    return bound
+
+
+def _from_table(expr: ast.AST, scopes: list[dict], seen: frozenset = frozenset()) -> bool:
+    """Is the value taken from `SERVICES` and nothing else: the table itself, an item of it, or a name that
+    only ever holds such a value. Text built from it (`host + ".x"`), a literal and a parameter are not."""
+    if isinstance(expr, ast.Name):
+        if expr.id == _TABLE:
+            return True
+        if expr.id in seen:
+            return False
+        for bound in scopes:  # innermost scope first; the first one that binds the name decides
+            if expr.id in bound:
+                return all(_from_table(v, scopes, seen | {expr.id}) for v in bound[expr.id])
+        return False  # a parameter, or a name nobody binds here
+    if isinstance(expr, ast.Subscript):
+        return _from_table(expr.value, scopes, seen)
+    if isinstance(expr, ast.IfExp):
+        return _from_table(expr.body, scopes, seen) and _from_table(expr.orelse, scopes, seen)
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
+        return expr.func.attr in _TABLE_READS and _from_table(expr.func.value, scopes, seen)
+    return False
+
+
+def _called_name(node: ast.Call) -> str:
+    func = node.func
+    return func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+
+
+def _host_argument(node: ast.Call) -> ast.expr | None:
+    if node.args and not isinstance(node.args[0], ast.Starred):
+        return node.args[0]
+    return next((k.value for k in node.keywords if k.arg == "host"), None)
+
+
+def _method_argument(node: ast.Call) -> ast.expr | None:
+    if node.args and not isinstance(node.args[0], ast.Starred):
+        return node.args[0]
+    return next((k.value for k in node.keywords if k.arg == "method"), None)
+
+
+def _jev_engine_problems(tree: ast.Module) -> Iterator[tuple[int, str]]:
+    aliases = set(_CONNECTION_CLASSES)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            aliases |= {a.asname for a in node.names if a.asname and a.name in _CONNECTION_CLASSES}
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    for node in ast.walk(tree):  # a class used as a value could be called later with any host
+        if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in called:
+            if getattr(node, "id", getattr(node, "attr", None)) in aliases and isinstance(node.ctx, ast.Load):
+                yield node.lineno, "uses a connection class as a value"
+    yield from _scoped_calls(tree, [], aliases)
+
+
+def _scoped_calls(scope: ast.AST, outer: list[dict], aliases: set[str]) -> Iterator[tuple[int, str]]:
+    scopes = [_bindings(scope), *outer]
+    for node in _scope_nodes(scope):
+        if isinstance(node, ast.Call):
+            name = _called_name(node)
+            if name in aliases:
+                host = _host_argument(node)
+                if host is None or not _from_table(host, scopes):
+                    yield node.lineno, f"{name} to a host that is not from {_TABLE}"
+            elif name in _REQUEST_CALLS and isinstance(node.func, ast.Attribute):
+                method = _method_argument(node)
+                if not (isinstance(method, ast.Constant) and method.value == "POST"):
+                    yield node.lineno, f".{name}(...) with a method that is not the literal POST"
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            yield from _scoped_calls(node, scopes, aliases)
+
+
+def jev_fixed_hosts(pkg_dir: Path = PKG_DIR) -> dict:
+    """In `jev_engine.py`, every connection goes to a host taken from the fixed `SERVICES` table and every
+    request is a literal POST. A missing file leaves nothing to check (the network check still refuses
+    `http.client` in any other file); a file that cannot be parsed fails."""
+    path = pkg_dir / JEV_ENGINE
+    if not path.is_file():
+        return _line("jev_fixed_hosts", [])
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+    except Exception:
+        return _line("jev_fixed_hosts", [f"{JEV_ENGINE}: cannot be parsed"])
+    return _line("jev_fixed_hosts", [f"{JEV_ENGINE}:{line}: {text}" for line, text in _jev_engine_problems(tree)])
+
+
 STRUCTURE_CHECKS = (no_send_path, read_only_imap, no_network_outside_engines, attachments_never_by_path,
-                    no_seen_flag, no_secret_output)
+                    no_seen_flag, no_secret_output, jev_fixed_hosts)

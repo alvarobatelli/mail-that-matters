@@ -74,7 +74,7 @@ class RealPackageTest(unittest.TestCase):
         self.assertIn("attacks", top)
         self.assertLessEqual(top, port_checks.ALLOWED_COMMANDS)
         self.assertEqual(port_checks.ALLOWED_COMMANDS,
-                         set("version doctor accounts triage show prefs important packs attacks uninstall".split()))
+                         set("version doctor accounts triage show prefs important packs attacks uninstall jev".split()))
 
     def test_the_ai_port_is_every_module_but_the_listed_write_ones(self):
         files = {p.name for p in port_checks.ai_port_files(port_checks.PKG_DIR)}
@@ -194,9 +194,116 @@ class NetworkTest(unittest.TestCase):
                 with self.subTest(source=source, name=name), package(**{name: source}) as folder:
                     self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
 
+    def test_http_client_allowed_only_in_jev_engine(self):
+        for source in ("import http.client\n", "from http import client\n",
+                       "from http.client import HTTPSConnection\n"):
+            with self.subTest(source=source):
+                with package(jev_engine=source) as folder:
+                    self.assertTrue(passes(port_checks.no_network_outside_engines(folder)))
+                for name in ("mod", "sub.jev_engine", "imap_direct"):
+                    with package(**{name: source}) as folder:
+                        self.assertFalse(passes(port_checks.no_network_outside_engines(folder)), name)
+
+    def test_urllib_request_refused_even_in_jev_engine(self):
+        for source in ("import urllib.request\n", "from urllib import request\n",
+                       "from urllib.request import urlopen\n"):
+            with self.subTest(source=source), package(jev_engine=source) as folder:
+                self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
+
+    def test_jev_engine_may_use_the_network_modules_the_other_engine_uses(self):
+        with package(jev_engine="import socket\nimport ssl\nimport http.client\n") as folder:
+            self.assertTrue(passes(port_checks.no_network_outside_engines(folder)))
+
     def test_harmless_urllib_and_http_modules_pass(self):
         with package(mod="from urllib.parse import unquote\nimport http\nimport urllib.parse\n") as folder:
             self.assertTrue(passes(port_checks.no_network_outside_engines(folder)))
+
+
+ENGINE_HEAD = """
+import http.client
+SERVICES = {"a": ("one.example", "/p"), "b": ("two.example", "/q")}
+"""
+
+
+class JevFixedHostsTest(unittest.TestCase):
+    def run_check(self, body: str) -> dict:
+        with package(jev_engine=ENGINE_HEAD + textwrap.dedent(body)) as folder:
+            return port_checks.jev_fixed_hosts(folder)
+
+    def test_jev_fixed_hosts_passes_on_real_package(self):
+        result = port_checks.jev_fixed_hosts()
+        self.assertTrue(passes(result), result)
+        self.assertEqual((result["name"], result["kind"]), ("jev_fixed_hosts", "structure"))
+        self.assertIn(port_checks.jev_fixed_hosts, port_checks.STRUCTURE_CHECKS)
+
+    def test_jev_fixed_hosts_fails_on_free_host(self):
+        for body in ("def go(host):\n    return http.client.HTTPSConnection(host)\n",
+                     "def go():\n    return http.client.HTTPSConnection('free.example')\n",
+                     "def go(n):\n    return http.client.HTTPSConnection(SERVICES[n][0] + '.evil.example')\n",
+                     "def go(n):\n    return http.client.HTTPSConnection(f'{SERVICES[n][0]}.evil')\n",
+                     "def go(n, host):\n    h = host\n    return http.client.HTTPSConnection(h)\n",
+                     "def go(host):\n    return http.client.HTTPSConnection(host=host)\n",
+                     "def go(host):\n    return http.client.HTTPConnection(host)\n",
+                     "from http.client import HTTPSConnection as C\ndef go(host):\n    return C(host)\n",
+                     "def go(host):\n    make = http.client.HTTPSConnection\n    return make(host)\n"):
+            with self.subTest(body=body):
+                self.assertFalse(passes(self.run_check(body)))
+
+    def test_the_check_reaches_methods_nested_functions_and_lambdas(self):
+        for body in ("class C:\n    def go(self, host):\n        return http.client.HTTPSConnection(host)\n",
+                     "def go():\n    def inner(host):\n        return http.client.HTTPSConnection(host)\n",
+                     "go = lambda host: http.client.HTTPSConnection(host)\n",
+                     "class C:\n    def go(self, c):\n        c.request('GET', '/p')\n"):
+            with self.subTest(body=body):
+                self.assertFalse(passes(self.run_check(body)))
+
+    def test_a_name_bound_through_an_attribute_or_item_does_not_count_as_the_table(self):
+        body = "def go(self, n, args):\n    self.x = SERVICES[n]\n    return http.client.HTTPSConnection(args[0])\n"
+        self.assertFalse(passes(self.run_check(body)))
+
+    def test_the_real_engine_fails_when_it_is_changed_to_break_the_rules(self):
+        source = (port_checks.PKG_DIR / "jev_engine.py").read_text(encoding="utf-8")
+        for old, new in (('conn.request("POST"', 'conn.request("GET"'),
+                         ("host = SERVICES[self.service][0]", "host = self.service"),
+                         ("host = SERVICES[self.service][0]", 'host = SERVICES[self.service][0] + ".x"'),
+                         ("HTTPSConnection(host,", 'HTTPSConnection("free.example",')):
+            with self.subTest(change=new):
+                self.assertIn(old, source)
+                with package(jev_engine=source.replace(old, new)) as folder:
+                    self.assertFalse(passes(port_checks.jev_fixed_hosts(folder)))
+
+    def test_a_host_that_comes_from_the_table_passes(self):
+        for body in ("def go(n):\n    return http.client.HTTPSConnection(SERVICES[n][0])\n",
+                     "def go(n):\n    host, path = SERVICES[n]\n    return http.client.HTTPSConnection(host)\n",
+                     "def go(n):\n    host = SERVICES.get(n)[0]\n    return http.client.HTTPSConnection(host=host)\n",
+                     "def go():\n    for host, _ in SERVICES.values():\n        http.client.HTTPSConnection(host)\n",
+                     "def go(n):\n    a = SERVICES[n]\n    b = a[0]\n    return http.client.HTTPSConnection(b)\n"):
+            with self.subTest(body=body):
+                self.assertTrue(passes(self.run_check(body)), self.run_check(body))
+
+    def test_jev_fixed_hosts_fails_on_get(self):
+        for call in ('c.request("GET", "/p")', 'c.request("get", "/p")', 'c.request(method, "/p")',
+                     'c.request("POST" if x else "PUT", "/p")', 'c.request(method="DELETE", url="/p")',
+                     'c.request()', 'c.request(*args)', 'c.putrequest("GET", "/p")'):
+            with self.subTest(call=call):
+                result = self.run_check(f"def go(c, x, method, args):\n    {call}\n")
+                self.assertFalse(passes(result), result)
+
+    def test_only_post_passes(self):
+        for call in ('c.request("POST", "/p", body=b"x")', 'c.request(method="POST", url="/p")',
+                     'c.putrequest("POST", "/p")', "x.get('a')", "items.append(1)"):
+            with self.subTest(call=call):
+                self.assertTrue(passes(self.run_check(f"def go(c, x, items):\n    {call}\n")))
+
+    def test_a_missing_engine_leaves_nothing_to_check_and_an_unreadable_one_fails_closed(self):
+        with package(mod="x = 1\n") as folder:
+            self.assertTrue(passes(port_checks.jev_fixed_hosts(folder)))
+        with package(jev_engine="def (:\n") as folder:
+            self.assertFalse(passes(port_checks.jev_fixed_hosts(folder)))
+
+    def test_only_the_top_level_engine_file_is_the_one_read(self):
+        with package(**{"sub.jev_engine": "def go(host):\n    http.client.HTTPSConnection(host)\n"}) as folder:
+            self.assertTrue(passes(port_checks.jev_fixed_hosts(folder)))  # the network check refuses that file
 
 
 class AttachmentTest(unittest.TestCase):

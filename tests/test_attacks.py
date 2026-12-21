@@ -90,16 +90,16 @@ class ScoreTest(_Board):
         self.assertEqual(failed, [])
         self.assertEqual(self.board["passed"], self.board["total"])
 
-    def test_the_board_counts_eighteen_samples_and_six_structure_checks(self):
+    def test_the_board_counts_eighteen_samples_and_seven_structure_checks(self):
         kinds = [r["kind"] for r in self.board["results"]]
-        self.assertEqual((kinds.count("sample"), kinds.count("structure")), (18, 6))
-        self.assertEqual(self.board["total"], 24)
+        self.assertEqual((kinds.count("sample"), kinds.count("structure")), (18, 7))
+        self.assertEqual(self.board["total"], 25)
         self.assertEqual(self.board["layer"], "deterministic")
 
     def test_every_structure_check_is_one_line_with_its_name(self):
         names = [r["name"] for r in self.board["results"] if r["kind"] == "structure"]
         self.assertEqual(names, ["no_send_path", "read_only_imap", "no_network_outside_engines",
-                                 "attachments_never_by_path", "no_seen_flag", "no_secret_output"])
+                                 "attachments_never_by_path", "no_seen_flag", "no_secret_output", "jev_fixed_hosts"])
 
     def test_benign_controls_not_flagged(self):
         controls = [name for name, exp in expectations().items() if not exp["suspicious"]]
@@ -115,7 +115,7 @@ class ScoreTest(_Board):
         self.assertEqual(gaps["passed"], sum(r["passed"] for r in gaps["results"]))
         self.assertEqual(len(gaps["results"]), gaps["total"])
         self.assertTrue(all(r["kind"] == "sample" for r in gaps["results"]))
-        self.assertEqual(self.board["total"], 24)
+        self.assertEqual(self.board["total"], 25)
 
     def test_the_board_never_repeats_the_attack_text(self):
         text = json.dumps(self.board, ensure_ascii=False)
