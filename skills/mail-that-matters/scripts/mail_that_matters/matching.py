@@ -10,10 +10,9 @@ Every attacker-controlled size is capped before any work, and the work is linear
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from email.utils import parseaddr
 from functools import lru_cache
 
-from .domains import MAX_DOMAIN_CHARS, MAX_LABEL_CHARS, address_domain, fold, punycode_domain
+from .domains import MAX_DOMAIN_CHARS, MAX_LABEL_CHARS, address_domain, fold, punycode_domain, read_mailbox
 
 MAX_SUBJECT_CHARS = 4096
 MAX_BODY_CHARS = 200_000
@@ -145,7 +144,10 @@ def sender_address(sender) -> str:
     text = sender[:MAX_SENDER_CHARS]
     if not address_domain(text):
         return ""
-    address = parseaddr(text)[1]
+    parsed = read_mailbox(text)
+    if parsed is None:  # cannot happen after address_domain read it, but never raise on content
+        return ""
+    address = parsed[1]
     if "@" not in address:
         found = _ANGLE.search(text)
         address = found.group(1) if found else text

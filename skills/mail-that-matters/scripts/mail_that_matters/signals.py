@@ -3,9 +3,8 @@
 Each signal counts once: a pack rule adds its own weight, each keyword group adds its weight, and so on.
 A suspicious sender does not lower the score; the sender verdict is shown next to it, never subtracted.
 """
-from email.utils import getaddresses
-
 from . import matching
+from .domains import read_mailboxes
 from .model import Candidate
 from .packs import Pack, match as match_pack
 from .prefs import Rule, is_important_sender, rule_matches
@@ -46,7 +45,7 @@ def _addressed_to(c: Candidate, account_email: str) -> bool:
     except ValueError:
         return False
     for value in c.header_values("to"):
-        for _name, address in getaddresses([value])[:MAX_TO_ADDRESSES]:
+        for _name, address in (read_mailboxes(value) or [])[:MAX_TO_ADDRESSES]:  # unreadable value: no addresses
             try:
                 if matching.normalize_address(address) == mine:
                     return True

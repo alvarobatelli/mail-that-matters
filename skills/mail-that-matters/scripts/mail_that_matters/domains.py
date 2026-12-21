@@ -1,7 +1,7 @@
 """Small domain helpers shared by the sender checks: organisational domain, address domain, folding."""
 import re
 import unicodedata
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 
 # Registry suffixes made of two labels, where the organisational domain needs three labels.
 MULTI_PART_SUFFIXES = {
@@ -32,6 +32,27 @@ def org_domain(domain: str) -> str:
     return ".".join(labels[-2:])
 
 
+def read_mailbox(text: str) -> tuple[str, str] | None:
+    """`email.utils.parseaddr(text)` as (display name, address), or None when the parser gives up.
+
+    The stdlib parser recurses once per nested comment `(`, so a hostile header raises RecursionError (on every
+    CPython for balanced nesting, on older patch releases for a long run of `(`). Every address read from mail
+    goes through here, so such a header is unreadable, never a crash.
+    """
+    try:
+        return parseaddr(text)
+    except Exception:
+        return None
+
+
+def read_mailboxes(text: str) -> list[tuple[str, str]] | None:
+    """`email.utils.getaddresses([text])`, or None when the parser gives up (see `read_mailbox`)."""
+    try:
+        return getaddresses([text])
+    except Exception:
+        return None
+
+
 def address_domain(addr: str) -> str:
     """Domain part of an address or a `Name <user@host>` value. Lowercase, no final dot.
 
@@ -40,7 +61,10 @@ def address_domain(addr: str) -> str:
     text = str(addr)
     if _QUOTED.sub('""', text).count("@") > 1:
         return ""
-    address = parseaddr(text)[1]
+    parsed = read_mailbox(text)
+    if parsed is None:  # the parser gave up: ambiguous, and no other reading of the text is trusted
+        return ""
+    address = parsed[1]
     if "@" not in address:
         match = _ANGLE_ADDRESS.search(text)
         address = match.group(1) if match else text
