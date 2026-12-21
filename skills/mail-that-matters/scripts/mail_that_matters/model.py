@@ -162,6 +162,8 @@ class Candidate:
     signals: list[str] = field(default_factory=list)
     score: int = 0
     unreadable: bool = False  # the message could not be read; it is shown, never dropped
+    jev_band: int | None = None  # 1 when the optional Jev pass promoted it; never above band 0
+    jev_sink: bool = False  # the Jev pass found an automatic reply: last in band 2, still shown
     _stored: dict | None = field(default=None, init=False, repr=False)
 
     @property

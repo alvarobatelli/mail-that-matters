@@ -115,6 +115,48 @@ class Level1Test(unittest.TestCase):
         self.assertEqual([item["subject"] for item in out["items"]], ["scam"])
         self.assertEqual(out["more"], 1)
 
+    def _jev_level1(self, specs, jev_band=(), sink=()):
+        """specs as in `_groups`; `jev_band` and `sink` list the subjects the Jev pass promoted or sank."""
+        groups = self._groups(specs)
+        for group in groups:
+            for c in group.members:
+                if c.subject in jev_band:
+                    c.jev_band = 1
+                if c.subject in sink:
+                    c.jev_sink = True
+        totals = {"new": len(specs), "accounts": 1, "skipped_backlog": 0}
+        out = handoff.level1(groups, Counter(), [], totals, 15)
+        return [item["subject"] for item in out["items"]]
+
+    def test_handoff_jev_band_never_above_band_0(self):
+        specs = [("plain", "A <a@example.org>", 2, False), ("promoted", "B <b@example.org>", 0, False),
+                 ("important", "C <c@example.org>", 3, False), ("zero", "D <d@example.org>", 0, False),
+                 ("scam", "E <e@example.net>", 0, True)]
+        self.assertEqual(self._jev_level1(specs), ["important", "scam", "plain", "promoted", "zero"])
+        order = self._jev_level1(specs, jev_band={"promoted", "important"})
+        self.assertEqual(order[0], "important")  # a score of 3 stays in band 0, first
+        self.assertEqual(order, ["important", "promoted", "scam", "plain", "zero"])  # band 1 ties keep input order
+        self.assertLess(order.index("promoted"), order.index("plain"))  # band 1 comes before band 2
+
+    def test_a_jev_band_other_than_1_changes_nothing(self):
+        for value in (0, -1, 2, 7):
+            group = self._groups([("a", "A <a@example.org>", 0, False), ("b", "B <b@example.org>", 0, False)])
+            group[1].lead.jev_band = value
+            self.assertEqual(handoff._order_key(group[1])[0], 2, value)
+
+    def test_handoff_sink_goes_last_in_band_2(self):
+        specs = [("auto", "A <a@example.org>", 0, False), ("plain", "B <b@example.org>", 0, False),
+                 ("doubt", "C <c@example.org>", 2, False)]
+        self.assertEqual(self._jev_level1(specs), ["doubt", "auto", "plain"])
+        self.assertEqual(self._jev_level1(specs, sink={"auto"}), ["doubt", "plain", "auto"])
+
+    def test_level1_jev_field_default_off(self):
+        out = self._level1([("hello", "A <a@example.org>", 4, False)])
+        self.assertEqual(out["jev"], {"status": "off"})
+        summary = {"status": "ok", "asked": 2, "answered": 2, "rescued": 1, "promoted": 0}
+        self.assertEqual(self._level1([("hello", "A <a@example.org>", 4, False)], jev=summary)["jev"], summary)
+        self.assertEqual(list(out)[-1], "jev")  # everything else keeps its place
+
     def test_envelope_shape(self):
         out = self._level1([("hello", "A <a@example.org>", 4, False)])
         self.assertEqual(list(out)[:4], ["schema", "ok", "kind", "notice"])
