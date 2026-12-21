@@ -179,6 +179,110 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "There is no password file for this account. Run accounts password-file first.",
         "pt": "Não há arquivo de senha para esta conta. Rode accounts password-file primeiro.",
     },
+    # The optional Jev pass (`jev ...`).
+    "jev_no_key": {
+        "en": "No Jev key is saved yet. Run jev key-file, paste the key, then run jev key-save.",
+        "pt": "Nenhuma chave do Jev foi guardada ainda. Rode jev key-file, cole a chave e rode jev key-save.",
+    },
+    "jev_key_refused": {
+        "en": "The service refused the key. Check that it is the right key and that it is still active, then run "
+              "jev key-file and jev key-save with a new one.",
+        "pt": "O serviço recusou a chave. Confira se é a chave certa e se ainda está ativa, depois rode "
+              "jev key-file e jev key-save com uma nova.",
+    },
+    "jev_rate_limited": {
+        "en": "The service is busy or the key reached its limit. Try again in a moment.",
+        "pt": "O serviço está ocupado ou a chave chegou ao limite. Tente de novo em instantes.",
+    },
+    "jev_timeout": {
+        "en": "The service did not answer in time.",
+        "pt": "O serviço não respondeu a tempo.",
+    },
+    "jev_bad_request": {
+        "en": "The service did not accept the request. Check that the key belongs to the service it names.",
+        "pt": "O serviço não aceitou o pedido. Confira se a chave é do serviço que ela indica.",
+    },
+    "jev_network": {
+        "en": "The service could not be reached. Check your connection.",
+        "pt": "Não foi possível falar com o serviço. Confira a sua conexão.",
+    },
+    "jev_bad_answer": {
+        "en": "The service answered in a way this tool does not understand.",
+        "pt": "O serviço respondeu de um jeito que esta ferramenta não entende.",
+    },
+    "jev_failed": {
+        "en": "The Jev test failed.",
+        "pt": "O teste do Jev falhou.",
+    },
+    "jev_test_ok": {
+        "en": "ok: the service accepted the key and answered a made-up sample (no email was used).",
+        "pt": "ok: o serviço aceitou a chave e respondeu a uma amostra inventada (nenhum e-mail foi usado).",
+    },
+    "jev_no_key_file": {
+        "en": "There is no Jev key file. Run jev key-file first.",
+        "pt": "Não há arquivo da chave do Jev. Rode jev key-file primeiro.",
+    },
+    "jev_empty_key": {
+        "en": "The Jev key file is empty. Paste the key on the first line, save the file, then run jev key-save "
+              "again.",
+        "pt": "O arquivo da chave do Jev está vazio. Cole a chave na primeira linha, salve o arquivo e rode "
+              "jev key-save de novo.",
+    },
+    "jev_invalid_key": {
+        "en": "The Jev key must be one line of plain text. Check the first line of the file.",
+        "pt": "A chave do Jev deve ser uma linha de texto simples. Confira a primeira linha do arquivo.",
+    },
+    "jev_key_file_next": {
+        "en": "Open the file, paste the Jev key on the first line, save it, close the editor, then run jev key-save. "
+              "Never paste the key in the chat.",
+        "pt": "Abra o arquivo, cole a chave do Jev na primeira linha, salve, feche o editor e rode jev key-save. "
+              "Nunca cole a chave no chat.",
+    },
+    "jev_key_plain_file": {
+        "en": "No system password store was available, so the Jev key sits in a private file of this tool.",
+        "pt": "Nenhum cofre de senhas do sistema estava disponível, então a chave do Jev ficou em um arquivo "
+              "privado desta ferramenta.",
+    },
+    "jev_forget_all": {
+        "en": "--forget-key turns Jev off in every account, so it cannot be combined with --account.",
+        "pt": "--forget-key desliga o Jev em todas as contas, então não pode ser usado junto com --account.",
+    },
+    "jev_leaves_domain": {
+        "en": "the domain of the sender (never the address or the display name)",
+        "pt": "o domínio do remetente (nunca o endereço nem o nome de exibição)",
+    },
+    "jev_leaves_subject": {
+        "en": "the subject, with codes, reset links, addresses, phone numbers and full links removed",
+        "pt": "o assunto, sem códigos, links de redefinição, endereços, telefones e links completos",
+    },
+    "jev_leaves_excerpt": {
+        "en": "an excerpt of the visible text, up to {chars} characters, cleaned the same way and without quoted "
+              "earlier messages",
+        "pt": "um trecho do texto visível, de até {chars} caracteres, limpo do mesmo jeito e sem mensagens "
+              "anteriores citadas",
+    },
+    "jev_leaves_flags": {
+        "en": "three yes or no marks worked out here: sent directly to you, a reply to you, and why a message was "
+              "set aside",
+        "pt": "três marcas de sim ou não calculadas aqui: enviado direto para você, resposta a você e o motivo "
+              "de uma mensagem ter ficado de lado",
+    },
+    "jev_never_leaves": {
+        "en": "Never sent: email addresses, phone numbers, attachments, full headers, earlier emails, the account "
+              "name or the message reference.",
+        "pt": "Nunca enviado: endereços de e-mail, telefones, anexos, cabeçalhos completos, e-mails anteriores, o "
+              "nome da conta ou a referência da mensagem.",
+    },
+    "jev_preview_note": {
+        "en": "Jev is optional and paid by use with your own key. It only raises a message or adds an alert; it "
+              "never hides mail or clears a local alert. Price: US$ {price} per million input tokens from "
+              "{from_date} (output is free). At most {cap} requests per run. Nothing changes until you run the "
+              "confirm command.",
+        "pt": "O Jev é opcional e pago por uso, com a sua própria chave. Ele só sobe uma mensagem ou acrescenta "
+              "um alerta; nunca esconde e-mail nem tira um alerta local. Preço: US$ {price} por milhão de "
+              "tokens de entrada a partir de {from_date} (a saída é grátis). No máximo {cap} pedidos por rodada. "
+              "Nada muda até você rodar o comando de confirmação.",
+    },
     "unsafe_path": {
         "en": "A folder of this tool is a link to somewhere else, so nothing was written or deleted there.",
         "pt": "Uma pasta desta ferramenta é um atalho para outro lugar, então nada foi gravado nem apagado lá.",

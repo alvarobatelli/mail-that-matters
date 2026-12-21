@@ -2,6 +2,9 @@
 
 `create` makes an empty private file `state_dir()/pending/<account>.txt`. `take` reads its first line. The caller
 stores the password, then `discard` overwrites the file with zeros and deletes it. Nothing here prints a password.
+
+A `namespace` moves the file into the folder `state_dir()/<namespace>` (the Jev key does this), so a name that is
+also a valid account name can never reach it.
 """
 import os
 from pathlib import Path
@@ -22,19 +25,19 @@ class PendingError(Exception):
         self.code = code
 
 
-def _folder() -> Path:
-    return state_dir() / "pending"
+def _folder(namespace: str | None = None) -> Path:
+    return state_dir() / ("pending" if namespace is None else namespace)
 
 
-def path_for(account: str) -> Path:
+def path_for(account: str, namespace: str | None = None) -> Path:
     """Where the password file of an account is. The name is checked before it becomes part of a path."""
     if not is_usable_account_name(account):
         raise PendingError("invalid_account_name")
-    return _folder() / f"{account}.txt"
+    return _folder(namespace) / f"{account}.txt"
 
 
-def _checked_folder() -> Path:
-    folder = _folder()
+def _checked_folder(namespace: str | None = None) -> Path:
+    folder = _folder(namespace)
     if erase.is_link(folder):
         raise PendingError("unsafe_path")
     folder.mkdir(mode=0o700, exist_ok=True)
@@ -50,10 +53,10 @@ def _checked_file(path: Path) -> None:
         raise PendingError("unsafe_path")
 
 
-def create(account: str) -> Path:
+def create(account: str, namespace: str | None = None) -> Path:
     """An empty file, readable by its owner only. An older one (maybe still holding a password) is wiped first."""
-    path = path_for(account)
-    _checked_folder()
+    path = path_for(account, namespace)
+    _checked_folder(namespace)
     _checked_file(path)
     if os.path.lexists(path) and not erase.wipe_and_remove(path):
         raise PendingError("unsafe_path")
@@ -63,11 +66,11 @@ def create(account: str) -> Path:
     return path
 
 
-def take(account: str) -> str:
+def take(account: str, namespace: str | None = None) -> str:
     """The first line of the file, stripped. Raises PendingError: no file, a link, not text, empty."""
-    path = path_for(account)
-    if _folder().exists():
-        _checked_folder()
+    path = path_for(account, namespace)
+    if _folder(namespace).exists():
+        _checked_folder(namespace)
     if not os.path.lexists(path):
         raise PendingError("no_pending_file")
     _checked_file(path)
@@ -85,13 +88,13 @@ def take(account: str) -> str:
     return password
 
 
-def discard(account: str) -> bool:
+def discard(account: str, namespace: str | None = None) -> bool:
     """Wipe and delete the file of an account, if there is one. True when nothing is left of it."""
-    path = path_for(account)
-    if erase.is_link(_folder()):  # the folder leads somewhere else: its files are not ours to delete
+    path = path_for(account, namespace)
+    if erase.is_link(_folder(namespace)):  # the folder leads somewhere else: its files are not ours to delete
         raise PendingError("unsafe_path")
     return erase.wipe_and_remove(path)
 
 
-def exists(account: str) -> bool:
-    return os.path.lexists(path_for(account)) and not erase.is_link(_folder())
+def exists(account: str, namespace: str | None = None) -> bool:
+    return os.path.lexists(path_for(account, namespace)) and not erase.is_link(_folder(namespace))
