@@ -415,14 +415,18 @@ class StaysInStepWithTheEngineTest(unittest.TestCase):
     Skipped until the engine is part of the package."""
 
     @staticmethod
-    def engine_source() -> str:
-        spec = importlib.util.find_spec("mail_that_matters.jev_engine")
+    def source_of(module: str) -> str:
+        spec = importlib.util.find_spec(f"mail_that_matters.{module}")
         if spec is None or spec.origin is None:
-            raise unittest.SkipTest("jev_engine.py is not in this checkout")
+            raise unittest.SkipTest(f"{module}.py is not in this checkout")
         return Path(spec.origin).read_text(encoding="utf-8")
 
+    def test_the_excerpt_length_in_the_preview_is_the_payloads(self):
+        source = self.source_of("jev_payload")
+        self.assertIn(f"EXCERPT_CHARS = {commands_jev.EXCERPT_CHARS}\n", source)
+
     def test_the_hosts_and_the_key_prefix_are_the_engines(self):
-        source = self.engine_source()
+        source = self.source_of("jev_engine")
         for host in jev_key.SERVICE_HOSTS.values():
             self.assertIn(f'"{host}"', source)
         self.assertIn(f'"{jev_key.OPENROUTER_PREFIX}"', source)

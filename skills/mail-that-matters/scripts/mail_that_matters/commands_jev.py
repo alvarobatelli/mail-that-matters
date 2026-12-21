@@ -11,8 +11,8 @@ from .messages import t
 from .names import is_usable_account_name
 from .pending import PendingError
 
-# What the preview says. The run itself is limited by `jev_pass` and the payload by `jev_payload`; these numbers
-# are the ones those modules enforce (a test compares them when both are present).
+# What the preview says. The payload is cut by `jev_payload.EXCERPT_CHARS` (a test compares the two when that
+# module is present). The cap of 200 requests per run belongs to `jev_pass` (a later task): compare it at merge.
 MAX_REQUESTS = 200
 EXCERPT_CHARS = 1000
 PRICE_USD_PER_MILLION_INPUT_TOKENS = 0.042
