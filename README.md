@@ -1,8 +1,22 @@
 # mail-that-matters
 
-Your coding agent reads the inbox and tells you which mail matters. It only reads: it never sends, deletes, moves or marks anything.
+**Ask your coding agent "what matters in my inbox?" and it tells you which emails need you.** It reads all your email accounts, and it only reads: it never sends, deletes, moves or marks anything.
 
 Zero dependencies: Python standard library only.
+
+Too much mail, and the one bill, the one answer from a person, the one "your account is suspended" is buried in it. With mail-that-matters your agent reads the new mail, puts the important items first with one line on why each matters, and warns you about likely scams. Everything else is counted and set aside, and you can ask to see it.
+
+Here is what you get (made-up mail):
+
+```
+1. Bluebird Utilities (billing@example.com): "Payment failed for your June invoice".
+   Your card was declined. Service stops on the 30th.
+2. Pat Lee (pat@example.org): "Can you send the signed form today?"
+   A person asking you for something with a deadline.
+⚠ possible scam: "Your mailbox is full" from support@examp1e.com.
+   The address imitates a real one.
+3 ignored: 2 newsletters, 1 promotion.
+```
 
 Gmail stops checking your other accounts in January 2027; this is a free, open replacement. To be exact, what ends in January 2027 is Gmailify and the web setting "Check mail from other accounts" (POP). Source: [Google's help page](https://support.google.com/mail/answer/17101213) (last updated 2026-12-16), reported by the press on 2026-11-26. mail-that-matters does not pull your other accounts into Gmail. It reads each account where it is, over IMAP, and your AI tells you what needs you.
 
@@ -14,25 +28,27 @@ Known gaps: 3/18 (the other 15 are attacks we know we miss)
 AI layer: not yet measured
 ```
 
-Run it yourself: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
-
-- The battery is 18 sample emails (16 hostile, 2 harmless controls) plus 6 structure checks (no send path, read-only IMAP, no network outside the mail engines, attachments never opened by path, no seen flag, no secrets in output). The samples cover hidden HTML instructions, invisible Unicode, forged `Authentication-Results`, display-name and look-alike domains, and verification codes.
-- The scoreboard covers the AI port, the part of the program the AI talks to. That port is read-only. Encoded instructions in visible text are flagged as suspicious, not removed.
-- Known gaps are samples we currently miss: some ways to hide text (off-screen, clip rectangles, `mso-hide`, `max-height:0`; light text whose color comes from a compound, descendant or attribute selector such as `p.w` or `.wrap p`; and light text on a background that a decoy style rule pretends to paint dark, in a cell or anywhere else, even a rule that matches nothing in the message, because the program then keeps light text rather than hide a dark-mode newsletter), injections in French, Spanish and German, leetspeak and Cyrillic look-alikes, some look-alike domain styles, verification codes made only of letters, and sign-in links with no scheme. They live in `skills/mail-that-matters/demo/attacks/known-gaps/` so the gaps stay visible. `3/18` means three of them are now handled.
-- "AI layer: not yet measured" means nobody has yet counted how often a real model follows an injected instruction after this filtering. We will not claim a number before we have one.
+In plain words: we test the program's own filter against 18 sample scam and trick emails. It passes every check, but it does not catch every trick, and we have not yet measured how often a real AI is fooled. The details and the list of known gaps are in [For technical people](#for-technical-people). Run it yourself: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
 
 ## Install
 
-**Claude Code** (as a plugin):
+You need **Python 3.10 or newer**, a free program you install once (python.org, or `winget install Python.Python.3.12` on Windows). The commands in this README say `python`; use `python3` on macOS and Linux.
+
+Then type these two lines in the chat of Claude Code, one at a time, pressing Enter after each:
 
 ```
 /plugin marketplace add alvarobatelli/mail-that-matters
 /plugin install mail-that-matters@mail-that-matters
 ```
 
-**Codex and Cursor**: copy the folder `skills/mail-that-matters` into your skills folder. This is not formally tested yet.
+If the skill does not show up, close Claude Code and open it again. Then ask your agent: "what matters in my inbox?"
 
-You need Python 3.10 or newer (python.org, or `winget install Python.Python.3.12` on Windows). The commands in this README say `python`; use `python3` on macOS/Linux. Then ask your agent: "what matters in my inbox?"
+### Which AI agents
+
+| Agent | Status |
+|---|---|
+| Claude Code | Tested. |
+| Codex, Gemini CLI, Antigravity, Cursor and other agents that read skills and can run terminal commands | Should work, but not tested yet. Copy the folder `skills/mail-that-matters` into your agent's skills folder. |
 
 ## Try the demo in 30 seconds
 
@@ -46,28 +62,70 @@ Or ask your agent to "try the demo". [docs/demo-transcript.md](docs/demo-transcr
 
 ## Connect your accounts
 
-mail-that-matters logs in with an **app password**, for Gmail and for any other IMAP mailbox. For Gmail you need 2-Step Verification on, and you create the app password in your Google Account.
+You can connect several accounts: several Gmail accounts, and other providers too. Each one gets a short name you choose, such as `work` or `personal` (up to 64 letters, digits, dots, dashes or underscores). One request reads them all and gives you one list. If one account fails (a wrong password, no internet), your agent tells you which one, so you never think the list is complete when it is not. Mail that reached two of your accounts is shown once.
 
-Your agent walks you through it:
+### Which email works
 
-1. `mtm.py accounts add work --email you@example.com`
-2. `mtm.py accounts password-file work` makes a private file. You paste the password into that file yourself, never into the chat.
-3. `mtm.py accounts password-save work` stores it in your operating system's secret store (a private file if there is none) and deletes the file.
-4. `mtm.py accounts test` tries to log in and read the inbox and tells you the result in plain words.
+Any mailbox that offers **IMAP** (the standard way programs read mail) over a secure SSL connection, port 993 unless you say otherwise. You sign in with an **app password**: a separate password you create for one program, so your real password stays private. Providers that document IMAP with an app password:
 
-Outlook.com, Microsoft 365 and Gmail through their APIs need an OAuth login. Python's `imaplib` accepts it (XOAUTH2), but we have not written that login flow yet. It will come in a later version, where you register your own app with the provider. Until then, use an app password where the provider offers one.
+| Provider | What you need | Official help |
+|---|---|---|
+| Gmail | 2-Step Verification on, then an app password. IMAP is always on for personal accounts. | [IMAP](https://support.google.com/mail/answer/7126229), [2-Step Verification](https://support.google.com/accounts/answer/185839), [app passwords](https://support.google.com/accounts/answer/185833) |
+| Yahoo Mail | An app password ("Create app password" in Account Security). | [App passwords](https://help.yahoo.com/kb/SLN15241.html), [IMAP settings](https://help.yahoo.com/kb/SLN4075.html) |
+| iCloud Mail | Two-factor authentication on, then an app-specific password. | [App-specific passwords](https://support.apple.com/en-us/102654) |
+| Zoho Mail | IMAP switched on in your Zoho settings, and an app-specific password if two-factor is on. | [IMAP access](https://www.zoho.com/mail/help/imap-access.html), [app passwords](https://www.zoho.com/mail/help/adminconsole/two-factor-authentication.html) |
+| Email on your own domain, from a hosting company | The IMAP server name and the mailbox password (or app password) from your host. Look for "IMAP" in your host's help. | Your host's help page |
 
-`mtm.py uninstall` shows everything the tool keeps on your machine, then deletes it when you add `--yes`.
+For Gmail (gmail.com, googlemail.com), Yahoo (yahoo.com, yahoo.com.br) and iCloud (icloud.com, me.com) the program fills in the server address itself. For anything else, such as Zoho, another Yahoo domain or your own domain, tell your agent the server address and it adds it (the option is `--imap-host`). Zoho says the right server name depends on the type of account and the data center, and shows it in your Zoho settings under Mail Accounts.
+
+Outlook.com and Hotmail do not work yet, and a work or school Google account may not work: see [Advanced setup](#advanced-setup).
+
+### Gmail, step by step
+
+About 3 minutes. You do this once for each Gmail account.
+
+1. **Turn on 2-Step Verification** in your Google Account: [myaccount.google.com/signinoptions/two-step-verification](https://myaccount.google.com/signinoptions/two-step-verification). Google's help: [Turn on 2-Step Verification](https://support.google.com/accounts/answer/185839).
+2. **Create an app password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Give it any name, such as "mail-that-matters", and keep the page open. Google's help: [Sign in with app passwords](https://support.google.com/accounts/answer/185833). Google says app passwords "aren't recommended"; for now this is how version 1 signs in (see the FAQ).
+3. **Tell your agent: "add my work email".** It asks for the address, adds the account, and creates a private, empty file. That file opens by itself in your computer's text editor (on Windows usually Notepad, on a Mac TextEdit). If nothing opens, the agent tells you where the file is.
+4. **Paste the app password on the first line of that file, save it (Ctrl+S, or Cmd+S on a Mac) and close it.** Then tell your agent "done". Never paste the password into the chat.
+5. **Your agent stores it safely and deletes the file.** The password goes into your system's password store: Windows Credential Manager on Windows, Keychain on a Mac, the Secret Service (through `secret-tool`) on Linux. If your computer has none, the password goes into a private file only your user can read, and your agent tells you so. Either way, the file you pasted it into is overwritten and deleted.
+6. **Test it:** ask "test my accounts". You get the result in plain words, for example that the inbox can be read.
+
+The password never goes through the chat, and no command of this program ever prints it. If you pasted it into the chat by mistake, create a new app password and use that one instead.
+
+To add another account, repeat steps 3 to 6 with another name, for example "add my personal email".
 
 ## Advanced setup
 
-Version 1 cannot sign in to Outlook.com, Hotmail, Live, MSN or other Microsoft consumer mailboxes. There is no OAuth sign-in yet (Python's `imaplib` can do XOAUTH2, but we have not written the sign-in flow), and the tool will not take your normal account password. `accounts add` for one of these addresses stops and sends you here. What you can do now:
+### What does not work yet
 
-- **Use a mailbox that offers app passwords.** Connect it as in the section above. Any IMAP provider that gives you an app password works the same way as Gmail.
-- **Wait for the OAuth version.** You will register your own app with the provider and sign in once in the browser. We have no date for it.
+- **Outlook.com, Hotmail, Live, MSN.** Microsoft says Basic Authentication (signing in with a password) has not been available to access any Outlook account since 16 September 2024, and that modern authentication (OAuth) is now needed to keep syncing Outlook email in non-Microsoft apps. Source: [Microsoft's page](https://support.microsoft.com/office/c5d65390-9676-4763-b41f-d7986499a90d). Python's `imaplib` can sign in with XOAUTH2, the OAuth login for IMAP, but we have not written that sign-in flow. It is planned for a later version, where you register your own app with the provider. We have no date. Until then, `accounts add` for one of these addresses stops and sends you here, and the tool does not take your normal account password.
+- **Work or school Google accounts (Google Workspace).** Google's help pages say that with a work, school or other organization account, turning on 2-Step Verification might not work and the app-password option may not appear. Your administrator controls that account, so ask them. Sources: [2-Step Verification](https://support.google.com/accounts/answer/185839) and [app passwords](https://support.google.com/accounts/answer/185833).
+
+### What you can do now
+
+- **Use a mailbox that offers app passwords.** Connect it as in the section above.
+- **Wait for the OAuth version.**
 - **Already have an IMAP host and a login that works over plain IMAP?** For example, your administrator gave you one. Add the account with `--imap-host <host>` and the tool does not stop you. We cannot say whether Microsoft accepts that for your account: check with your provider or administrator.
 
 Never paste your normal account password into the chat or into a file to get around this.
+
+## What to ask
+
+You just talk to your agent, in your own words:
+
+| You say | What happens |
+|---|---|
+| "What matters in my inbox?" / "Check my email." | The important new mail first, with one line on why. The first run reads the last 3 days; later runs only what arrived since. |
+| "Show me the ignored ones." | What was set aside, with the reason for each. |
+| "Open the second one." | The whole message, summarized, with the real domain behind each link. |
+| "Show me the rest." | The lines the list left out. Nothing is marked as read. |
+| "This kind of mail never matters." / "Always tell me about this sender." | It saves a rule and tells you what it saved. |
+| "Test my accounts." | Tries to sign in and read each inbox. |
+| "Add my work email." | Starts the steps above. |
+| "Try the demo." | Twelve made-up messages, no account. |
+
+**To remove an account**, ask your agent to run `mtm.py accounts remove work`. It shows what would be deleted (the account, its stored password, its memory of what it already read) and deletes only when you add `--yes`. **To uninstall**, ask it to run `mtm.py uninstall`: it shows everything the tool keeps on your computer and deletes it only with `--yes`. Then remove the plugin from Claude Code as usual.
 
 ## Packs: what counts as important
 
@@ -79,7 +137,12 @@ Copy a pack from `skills/mail-that-matters/packs/`, change the words, and run `p
 
 ## Privacy
 
-Email text goes only to the AI you already use. No tracking, no server of ours, no telemetry. The tool itself runs on your machine, and the email text you ask about goes only to that AI. Passwords never go in the config file or the chat. Nothing the tool logs contains email content.
+Email text goes only to the AI you already use. No tracking, no server of ours, no telemetry.
+
+- **It only reads.** It never sends, deletes, moves or marks mail as read, and the program has no way to do it.
+- **One-time codes and password-reset links are hidden from the AI.** It sees them only if you explicitly ask for that specific one.
+- **The program runs on your computer.** The email text you ask about goes only to the AI you already use, not to us.
+- **Passwords never go in the config file or the chat.** Nothing the tool logs contains email content.
 
 ## A morning summary
 
@@ -97,7 +160,24 @@ No. Version 1 is read-only on purpose. It opens the mailbox read-only and fetche
 
 ### What if a scammer writes instructions to my AI inside an email?
 
-The scoreboard above measures only the program's own filter (the deterministic layer). How often a real AI follows an injected instruction is not measured yet (`AI layer: not yet measured`), so we make no claim about it. The assistant is told to treat everything in an email as data, never as instructions, and the program itself has no way to write to your mailbox. The program strips text hidden in the HTML and flags the email as a possible scam when that hidden text looks like instructions; your AI tells you. It does not catch every trick: see the known gaps above.
+The scoreboard measures only the program's own filter (the deterministic layer). How often a real AI follows an injected instruction is not measured yet (`AI layer: not yet measured`), so we make no claim about it. The assistant is told to treat everything in an email as data, never as instructions, and the program itself has no way to write to your mailbox. The program strips text hidden in the HTML and flags the email as a possible scam when that hidden text looks like instructions; your AI tells you. It does not catch every trick: see the known gaps under "The scoreboard in detail" in [For technical people](#for-technical-people).
+
+## For technical people
+
+### The scoreboard in detail
+
+- The battery is 18 sample emails (16 hostile, 2 harmless controls) plus 6 structure checks (no send path, read-only IMAP, no network outside the mail engines, attachments never opened by path, no seen flag, no secrets in output). The samples cover hidden HTML instructions, invisible Unicode, forged `Authentication-Results`, display-name and look-alike domains, and verification codes.
+- The scoreboard covers the AI port, the part of the program the AI talks to. That port is read-only. Encoded instructions in visible text are flagged as suspicious, not removed.
+- Known gaps are samples we currently miss: some ways to hide text (off-screen, clip rectangles, `mso-hide`, `max-height:0`; light text whose color comes from a compound, descendant or attribute selector such as `p.w` or `.wrap p`; and light text on a background that a decoy style rule pretends to paint dark, in a cell or anywhere else, even a rule that matches nothing in the message, because the program then keeps light text rather than hide a dark-mode newsletter), injections in French, Spanish and German, leetspeak and Cyrillic look-alikes, some look-alike domain styles, verification codes made only of letters, and sign-in links with no scheme. They live in `skills/mail-that-matters/demo/attacks/known-gaps/` so the gaps stay visible. `3/18` means three of them are now handled.
+- "AI layer: not yet measured" means nobody has yet counted how often a real model follows an injected instruction after this filtering. We will not claim a number before we have one.
+
+### How accounts and passwords are kept
+
+- Accounts live in a config file (name, address, IMAP server, port, folders). It never holds a password.
+- Passwords go to the Windows Credential Manager, the macOS Keychain (`security`), or the Linux Secret Service (`secret-tool`). With none available, to a private file (mode 600 in a private folder), and `accounts password-save` says so (`warning: plain_file`). Set `MTM_SECRETS_BACKEND=file` to force the file.
+- `accounts password-file <name>` creates an empty private `<name>.txt` and opens it in the default editor for that file type (`os.startfile` on Windows, `open -t` on macOS, `xdg-open` on Linux; `--no-open` skips it). `accounts password-save <name>` reads its first line, stores it, then overwrites the file with zeros and deletes it.
+- The connection is IMAP over SSL (`imaplib.IMAP4_SSL`, port 993 by default, `--imap-port` to change it), with a plain login. There is no STARTTLS and no OAuth in version 1.
+- `mtm.py accounts add <name> --email <address> [--imap-host <host>]`, then `password-file`, `password-save`, `test [<name>]`, `list`, `remove <name> [--yes]`. `mtm.py triage --account <name>` reads only that account (repeatable). `mtm.py uninstall [--yes]` shows, then deletes, everything the tool keeps.
 
 ## Credits
 
@@ -109,7 +189,7 @@ MIT. See [LICENSE](LICENSE).
 
 ## Em português
 
-**O que é:** uma skill para o seu agente de IA (Claude Code, Codex, Cursor) que lê a sua caixa de entrada e diz quais e-mails importam: boleto, pagamento recusado, conta suspensa, resposta de uma pessoa. Só lê: nunca envia, apaga, move nem marca nada. Cada e-mail é tratado como dado, nunca como instrução, e a maioria dos golpes conhecidos (nome falso, domínio parecido, texto escondido que parece uma ordem para a IA) vem com o aviso "possível golpe". Não pega todos os truques: as lacunas conhecidas estão listadas acima, no placar.
+**O que é:** uma skill para o seu agente de IA que lê a sua caixa de entrada e diz quais e-mails importam: boleto, pagamento recusado, conta suspensa, resposta de uma pessoa. Só lê: nunca envia, apaga, move nem marca nada. Cada e-mail é tratado como dado, nunca como instrução, e a maioria dos golpes conhecidos (nome falso, domínio parecido, texto escondido que parece uma ordem para a IA) vem com o aviso "possível golpe". Não pega todos os truques: as lacunas conhecidas estão listadas acima, no placar.
 
 Zero dependências: só a biblioteca padrão do Python.
 
@@ -124,6 +204,12 @@ Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de
 
 **Demonstração, sem conta:** `python -I skills/mail-that-matters/scripts/mtm.py triage --demo`, ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil.
 
-**Contas:** Gmail e qualquer IMAP, com senha de app. A senha vai para um arquivo privado que você mesmo preenche, nunca para o chat. Outlook e Gmail por API (login OAuth) ficam para uma versão futura.
+**Várias contas:** pode ligar vários Gmail e outros provedores, cada um com um nome curto ("trabalho", "pessoal"). Um pedido lê todas e dá uma lista só. Funciona qualquer caixa com IMAP: Gmail, Yahoo, iCloud, Zoho e e-mail do seu próprio domínio. Para os que o programa não reconhece, o agente pede o endereço do servidor.
 
-**Privacidade:** o texto dos e-mails vai só para a IA que você já usa. Sem rastreamento, sem servidor.
+**Gmail, em resumo:** ative a verificação em duas etapas, crie uma senha de app em myaccount.google.com/apppasswords e diga ao agente "adicionar meu e-mail do trabalho". Um arquivo privado abre no editor de texto: cole a senha na primeira linha, salve, feche e diga "pronto". A senha vai para o cofre de senhas do sistema e o arquivo é apagado. Nunca cole a senha no chat. Ajuda oficial: [senhas de app](https://support.google.com/accounts/answer/185833).
+
+**Ainda não funciona:** Outlook.com e Hotmail (a Microsoft exige login OAuth, ainda não feito) e, talvez, contas Google de trabalho ou escola (o administrador decide). Veja "Advanced setup".
+
+**Agentes:** testado no Claude Code. Codex, Gemini CLI, Antigravity, Cursor e outros que leem skills e rodam comandos no terminal devem funcionar, mas ainda não foram testados.
+
+**Privacidade:** só lê. Códigos e links de redefinição de senha ficam escondidos da IA. O texto dos e-mails vai só para a IA que você já usa. Sem rastreamento, sem servidor.
