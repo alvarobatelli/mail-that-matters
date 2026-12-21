@@ -174,6 +174,10 @@ Email text goes only to the AI you already use. No tracking, no server of ours, 
 
 The project does not install a scheduler. If you want a summary each morning, ask your own agent to run "what matters in my inbox" on a schedule (a Claude Code scheduled task, a cron job, Task Scheduler). The first run reads the last 3 days. After that it reads only what arrived since the last run.
 
+## Works well with tell-me-out-loud
+
+[tell-me-out-loud](https://github.com/alvarobatelli/tell-me-out-loud) is a free skill by the same author that reads text out loud. With both installed, ask "read my important emails out loud" and your agent speaks a short summary of about a minute: possible scams first, then the important items, then a count of what was set aside. It speaks only that summary, never codes, links, addresses or full emails. Its free voice runs on your own computer, with no account. With the computer's own voice or a local voice such as Kokoro, the text never leaves your computer. If you pick an online voice, the summary goes to that service. mail-that-matters works the same without it.
+
 ## FAQ
 
 ### Do Gmail app passwords still work after January 2027?
@@ -243,7 +247,7 @@ Numa caixa real de prospecção: 18 e-mails novos lidos em 10 segundos; 12 pedia
 
 **É seguro?** Só lê, por desenho. Códigos de verificação e links de redefinição de senha ficam escondidos da IA. A senha nunca passa pelo chat. O código é aberto. Sem rastreamento, sem servidor. Atacamos a nossa própria ferramenta: 24 de 24 no portão, e as falhas conhecidas estão listadas em público (veja o placar acima).
 
-**Instalar (Claude Code):** `/plugin marketplace add alvarobatelli/mail-that-matters` e depois `/plugin install mail-that-matters@mail-that-matters`. Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de importante?" Para ver sem conta, rode `python -I skills/mail-that-matters/scripts/mtm.py triage --demo` ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil.
+**Instalar (Claude Code):** `/plugin marketplace add alvarobatelli/mail-that-matters` e depois `/plugin install mail-that-matters@mail-that-matters`. Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de importante?" Para ver sem conta, rode `python -I skills/mail-that-matters/scripts/mtm.py triage --demo` ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil. Com o [tell-me-out-loud](https://github.com/alvarobatelli/tell-me-out-loud) instalado, peça "lê meus e-mails importantes em voz alta" e o agente fala um resumo curto, golpes primeiro, sem códigos, links nem e-mails inteiros, com uma voz grátis que roda no seu computador.
 
 **Várias contas:** pode ligar vários Gmail e outros provedores, cada um com um nome curto ("trabalho", "pessoal"). Um pedido lê todas e dá uma lista só. Funciona qualquer caixa com IMAP: Gmail, Yahoo, iCloud, Zoho e e-mail do seu próprio domínio. Para os que o programa não reconhece, o agente pede o endereço do servidor.
 
