@@ -3,12 +3,13 @@ import argparse
 import json
 import sys
 
-from . import (SCHEMA_VERSION, VERSION, commands_accounts, commands_attacks, commands_lists, commands_triage,
-               commands_uninstall)
+from . import (SCHEMA_VERSION, VERSION, commands_accounts, commands_attacks, commands_jev, commands_lists,
+               commands_triage, commands_uninstall)
 
 # Command modules, each exposing register(subparsers). Later tasks add to this. A module reaches emit and
 # fail through `from . import cli` and calls them at run time, so the import cycle is harmless.
-COMMAND_MODULES = (commands_lists, commands_triage, commands_accounts, commands_uninstall, commands_attacks)
+COMMAND_MODULES = (commands_lists, commands_triage, commands_accounts, commands_uninstall, commands_attacks,
+                   commands_jev)
 
 
 _state = {"emitted": False}  # whether this run has already printed its one JSON object

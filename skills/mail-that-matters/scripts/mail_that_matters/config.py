@@ -56,6 +56,7 @@ class Account:
     smtp_port: int = 587
     smtp_security: str = "starttls"
     special_folders: dict[str, str] = field(default_factory=dict)
+    jev: bool = False  # the optional Jev pass (see `jev_key` and `commands_jev`); off unless the person turns it on
 
     def __post_init__(self):
         self.validate()
@@ -70,7 +71,7 @@ class Account:
         for key in ("imap_port", "smtp_port"):
             value = getattr(self, key)
             _need(isinstance(value, int) and not isinstance(value, bool), key, "a whole number")
-        for key in ("allow_write", "allow_send"):
+        for key in ("allow_write", "allow_send", "jev"):
             _need(isinstance(getattr(self, key), bool), key, "true or false")
         for key in ("folders", "authserv_ids"):
             value = getattr(self, key)

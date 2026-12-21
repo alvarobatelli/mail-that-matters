@@ -1,11 +1,12 @@
 """What `accounts remove` and `uninstall` show (the preview) and delete (with --yes).
 
 Only this tool's own data goes: the config file's account entry, the stored password, the seen memory, the
-password file and, for `uninstall`, the contents of `config_dir()` and `state_dir()` (never through a link).
+password file and, for `uninstall`, the Jev key and the contents of `config_dir()` and `state_dir()` (never
+through a link). The Jev choice is a field of the account, so it goes with the account entry.
 """
 import os
 
-from . import config, erase, pending, secrets_store, seen
+from . import config, erase, jev_key, pending, secrets_store, seen
 from .cmd_support import has_password
 from .lock import account_lock
 from .paths import config_dir, state_dir
@@ -87,6 +88,7 @@ def preview_all() -> dict:
     out = {
         "folders": [path for _label, path in roots],
         "accounts": [{"name": a.name, "has_password": has_password(a.name)} for a in accounts or []],
+        "jev_key": jev_key.stored_key_exists(),
     }
     if warnings := _warnings(accounts, roots):
         out["warnings"] = warnings
@@ -100,6 +102,7 @@ def remove_all() -> dict:
     accounts, roots = _accounts_or_none(), _roots()  # roots first: asking for a folder creates it
     warnings = _warnings(accounts, roots)
     passwords = sum(1 for acct in accounts or [] if secrets_store.delete_password(acct.name))
+    jev = jev_key.forget_key()  # its own store entry, and the key file inside `state_dir()/jev`
     left = []
     for label, root in roots:
         if erase.is_link(root):
@@ -107,7 +110,8 @@ def remove_all() -> dict:
             continue
         left += [f"{label}/{item}" for item in erase.remove_contents(root)]
         erase.remove_folder_if_empty(root)
-    out = {"folders": [root for _label, root in roots], "passwords_deleted": passwords, "left": left}
+    out = {"folders": [root for _label, root in roots], "passwords_deleted": passwords, "jev_key_deleted": jev,
+           "left": left}
     if warnings:
         out["warnings"] = warnings
     return out

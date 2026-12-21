@@ -6,12 +6,14 @@ from unittest import mock
 
 from tests import SCRIPTS  # noqa: F401  (puts the package on sys.path)
 
-from mail_that_matters import erase, paths, removal, secrets_store
+from mail_that_matters import erase, jev_key, paths, removal, secrets_store
 from mail_that_matters.messages import t
 
 from tests.fakes.clirun import CliHomeCase, make_dir_link, run_cli
+from tests.fakes.secret_store import FakeOsStore
 
 PASSWORD = "app-pass-1234"
+JEV_KEY = "tsk-live-4f9d2c8e71b0a3d5"
 
 
 class UninstallTest(CliHomeCase):
@@ -45,9 +47,39 @@ class UninstallTest(CliHomeCase):
         self.assertFalse(state_root.exists())
         self.assertEqual(list(Path(self.home).iterdir()), [])
 
+    def test_uninstall_removes_jev_key_and_cache_dir(self):
+        self.set_up_everything()
+        run_cli("jev", "on", "--yes")
+        jev_dir = paths.state_dir() / "jev"
+        cache = jev_dir / "cache"
+        cache.mkdir(parents=True)
+        (cache / "answers.json").write_text("{}", encoding="utf-8")
+        store = FakeOsStore()
+        with store.active():  # the key sits in an OS store, outside every folder uninstall empties
+            jev_key.save_key(JEV_KEY)
+            secrets_store.set_password("work", PASSWORD)
+            preview = run_cli("uninstall")[1]
+            self.assertEqual(preview["jev_key"], True)
+            self.assertEqual(len(store.items), 2)
+            code, out = run_cli("uninstall", "--yes")
+            self.assertEqual((code, out["removed"], out["jev_key_deleted"], out["left"]), (0, True, True, []))
+            self.assertEqual(store.items, {})
+        self.assertFalse(jev_dir.exists())
+        self.assertEqual(list(Path(self.home).iterdir()), [])
+        self.assertNotIn(JEV_KEY, json.dumps(out))
+
+    def test_uninstall_removes_a_jev_key_kept_in_a_private_file_and_the_waiting_key_file(self):
+        jev_key.save_key(JEV_KEY)
+        jev_key.make_key_file()
+        self.assertEqual(run_cli("uninstall")[1]["jev_key"], True)
+        code, out = run_cli("uninstall", "--yes")
+        self.assertEqual((code, out["jev_key_deleted"], out["left"]), (0, True, []))
+        self.assertIsNone(jev_key.load_key())
+        self.assertEqual(run_cli("uninstall")[1]["jev_key"], False)
+
     def test_uninstall_with_nothing_set_up_is_fine(self):
         code, out = run_cli("uninstall", "--yes")
-        self.assertEqual((code, out["removed"], out["passwords_deleted"]), (0, True, 0))
+        self.assertEqual((code, out["removed"], out["passwords_deleted"], out["jev_key_deleted"]), (0, True, 0, False))
 
     def test_the_passwords_go_even_when_the_os_store_holds_them(self):
         self.set_up_everything()

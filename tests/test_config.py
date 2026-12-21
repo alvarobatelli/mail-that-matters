@@ -44,6 +44,31 @@ class ConfigTest(unittest.TestCase):
         names = sorted(p.name for p in paths.config_dir().iterdir())
         self.assertEqual(names, ["config.json"])
 
+    def test_config_round_trip_keeps_jev_flag(self):
+        on = config.Account(name="work", email="me@example.com", imap_host="imap.example.com", jev=True)
+        off = config.Account(name="home", email="me@example.org", imap_host="imap.example.org")
+        self.assertFalse(off.jev)
+        config.save(config.Config(accounts={"work": on, "home": off}))
+        raw = json.loads((paths.config_dir() / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual((raw["accounts"]["work"]["jev"], raw["accounts"]["home"]["jev"]), (True, False))
+        loaded = config.load()
+        self.assertEqual((loaded.accounts["work"].jev, loaded.accounts["home"].jev), (True, False))
+        self.assertEqual(loaded.accounts["work"], on)
+
+    def test_a_config_written_before_the_jev_flag_loads_with_it_off(self):
+        body = {"schema": 1, "accounts": {"work": {"email": "me@example.com", "imap_host": "h"}}}
+        (paths.config_dir() / "config.json").write_text(json.dumps(body), encoding="utf-8")
+        self.assertFalse(config.load().accounts["work"].jev)
+
+    def test_the_jev_flag_must_be_true_or_false(self):
+        for bad in ("yes", 1, None):
+            with self.assertRaises(ValueError):
+                config.Account(name="x", email="x@example.com", imap_host="h", jev=bad)
+        body = {"schema": 1, "accounts": {"work": {"email": "me@example.com", "imap_host": "h", "jev": "yes"}}}
+        (paths.config_dir() / "config.json").write_text(json.dumps(body), encoding="utf-8")
+        with self.assertRaises(config.ConfigError):
+            config.load()
+
     def test_unknown_engine_rejected(self):
         with self.assertRaises(ValueError):
             config.Account(

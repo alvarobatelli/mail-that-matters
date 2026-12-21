@@ -2,6 +2,10 @@
 
 This is the only module that reads a stored password. No function here prints or logs
 one, and no error raised here carries one (or the command line that held it).
+
+A secret can live in a `namespace` of its own (the Jev key does; see `set_secret`): another service name in the
+OS stores and another folder for the private file, so no account name can ever reach it. The environment
+override of an account (`MTM_SECRET_<NAME>`) belongs to `get_password` only; the caller owns any other variable.
 """
 import os
 import re
@@ -38,6 +42,10 @@ def env_name_clash(name: str, existing: Iterable[str]) -> str | None:
         if other != name and secret_env_name(other) == wanted:
             return other
     return None
+
+
+def _service(namespace: str | None) -> str:
+    return SERVICE if namespace is None else f"{SERVICE}-{namespace}"
 
 
 def _platform() -> str:
@@ -84,65 +92,65 @@ def _text(done) -> str | None:
 
 # Windows Credential Manager
 
-def _wincred_target(account: str) -> str:
-    return f"{SERVICE}:{account}"
+def _wincred_target(account: str, service: str = SERVICE) -> str:
+    return f"{service}:{account}"
 
 
-def _wincred_write(account: str, password: str) -> bool:
+def _wincred_write(account: str, password: str, service: str = SERVICE) -> bool:
     try:
-        return wincred.write(_wincred_target(account), account, password)
+        return wincred.write(_wincred_target(account, service), account, password)
     except (OSError, AttributeError):
         return False
 
 
-def _wincred_read(account: str) -> str | None:
+def _wincred_read(account: str, service: str = SERVICE) -> str | None:
     try:
-        return wincred.read(_wincred_target(account))
+        return wincred.read(_wincred_target(account, service))
     except (OSError, AttributeError):
         return None
 
 
-def _wincred_delete(account: str) -> bool:
+def _wincred_delete(account: str, service: str = SERVICE) -> bool:
     try:
-        return wincred.delete(_wincred_target(account))
+        return wincred.delete(_wincred_target(account, service))
     except (OSError, AttributeError):
         return False
 
 
 # macOS Keychain. "security" takes the password as an argument; that is its documented interface.
 
-def _keychain_write(account: str, password: str) -> bool:
-    argv = ["security", "add-generic-password", "-U", "-s", SERVICE, "-a", account, "-w", password]
+def _keychain_write(account: str, password: str, service: str = SERVICE) -> bool:
+    argv = ["security", "add-generic-password", "-U", "-s", service, "-a", account, "-w", password]
     return _run(argv) is not None
 
 
-def _keychain_read(account: str) -> str | None:
-    return _text(_run(["security", "find-generic-password", "-s", SERVICE, "-a", account, "-w"]))
+def _keychain_read(account: str, service: str = SERVICE) -> str | None:
+    return _text(_run(["security", "find-generic-password", "-s", service, "-a", account, "-w"]))
 
 
-def _keychain_delete(account: str) -> bool:
-    return _run(["security", "delete-generic-password", "-s", SERVICE, "-a", account]) is not None
+def _keychain_delete(account: str, service: str = SERVICE) -> bool:
+    return _run(["security", "delete-generic-password", "-s", service, "-a", account]) is not None
 
 
 # Linux Secret Service (libsecret). The password travels through stdin only.
 
-def _secret_tool_key(account: str) -> list[str]:
-    return ["service", SERVICE, "account", account]
+def _secret_tool_key(account: str, service: str = SERVICE) -> list[str]:
+    return ["service", service, "account", account]
 
 
-def _secret_tool_write(account: str, password: str) -> bool:
-    argv = ["secret-tool", "store", f"--label={SERVICE}: {account}", *_secret_tool_key(account)]
+def _secret_tool_write(account: str, password: str, service: str = SERVICE) -> bool:
+    argv = ["secret-tool", "store", f"--label={service}: {account}", *_secret_tool_key(account, service)]
     return _run(argv, stdin=password.encode("utf-8")) is not None
 
 
-def _secret_tool_read(account: str) -> str | None:
-    return _text(_run(["secret-tool", "lookup", *_secret_tool_key(account)]))
+def _secret_tool_read(account: str, service: str = SERVICE) -> str | None:
+    return _text(_run(["secret-tool", "lookup", *_secret_tool_key(account, service)]))
 
 
-def _secret_tool_delete(account: str) -> bool:
-    if _secret_tool_read(account) is None:  # "clear" succeeds even when nothing was there
+def _secret_tool_delete(account: str, service: str = SERVICE) -> bool:
+    if _secret_tool_read(account, service) is None:  # "clear" succeeds even when nothing was there
         return False
-    return _run(["secret-tool", "clear", *_secret_tool_key(account)]) is not None
+    return _run(["secret-tool", "clear", *_secret_tool_key(account, service)]) is not None
 
 
 _OS_STORES = {
@@ -163,8 +171,12 @@ def _backend() -> str:
 
 # Private-file fallback
 
-def _secrets_dir() -> Path:
-    folder = state_dir() / "secrets"
+def _secrets_root(namespace: str | None) -> Path:
+    return state_dir() / ("secrets" if namespace is None else namespace)
+
+
+def _secrets_dir(namespace: str | None = None) -> Path:
+    folder = _secrets_root(namespace)
     if is_link(folder):  # it would lead out of the tool's own folder: nothing is written or deleted there
         raise OSError("the secrets folder is a link")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -172,12 +184,12 @@ def _secrets_dir() -> Path:
     return folder
 
 
-def _file_path(account: str) -> Path:
-    return state_dir() / "secrets" / account
+def _file_path(account: str, namespace: str | None = None) -> Path:
+    return _secrets_root(namespace) / account
 
 
-def _write_file(account: str, password: str) -> None:
-    folder = _secrets_dir()
+def _write_file(account: str, password: str, namespace: str | None = None) -> None:
+    folder = _secrets_dir(namespace)
     fd, temp_name = tempfile.mkstemp(dir=folder, prefix=".tmp-")
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -191,19 +203,19 @@ def _write_file(account: str, password: str) -> None:
         raise
 
 
-def _read_file(account: str) -> str | None:
+def _read_file(account: str, namespace: str | None = None) -> str | None:
     try:
-        value = _file_path(account).read_bytes().decode("utf-8")
+        value = _file_path(account, namespace).read_bytes().decode("utf-8")
     except (FileNotFoundError, UnicodeDecodeError):
         return None
     return value or None
 
 
-def _delete_file(account: str) -> bool:
-    if is_link(state_dir() / "secrets"):
+def _delete_file(account: str, namespace: str | None = None) -> bool:
+    if is_link(_secrets_root(namespace)):
         return False
     try:
-        _file_path(account).unlink()
+        _file_path(account, namespace).unlink()
     except OSError:  # best effort: nothing to remove, or it cannot be removed right now
         return False
     return True
@@ -211,49 +223,63 @@ def _delete_file(account: str) -> bool:
 
 # Public interface
 
-def set_password(account: str, password: str) -> str:
-    """Store the password; returns where it went: wincred, keychain, secret-tool or file.
+def set_secret(name: str, value: str, *, namespace: str | None = None) -> str:
+    """Store a secret; returns where it went: wincred, keychain, secret-tool or file.
 
-    Callers: the CLI command that stores a password must put `"warning": "plain_file"`
-    in its answer when this returns "file", because the password then sits in a private
-    file instead of the OS secret store.
+    Callers: the CLI command that stores one must put `"warning": "plain_file"` in its answer when this
+    returns "file", because the secret then sits in a private file instead of the OS secret store.
 
     Known gap, rare and accepted: if a store write fails and the best-effort delete of
     the older store entry fails too, that older entry can shadow the newer file copy on
     the next read (the store is read before the file).
     """
-    _check_account(account)
-    _check_password(password)
+    _check_account(name)
+    _check_password(value)
+    service = _service(namespace)
     backend = _backend()
     if backend != "file":
         write, _, delete = _OS_STORES[backend]
-        if write(account, password):
-            _delete_file(account)  # a copy left by an earlier fallback must not outlive this
+        if write(name, value, service):
+            _delete_file(name, namespace)  # a copy left by an earlier fallback must not outlive this
             return backend
-        delete(account)  # best effort: an older store entry must not shadow the file
-    _write_file(account, password)
+        delete(name, service)  # best effort: an older store entry must not shadow the file
+    _write_file(name, value, namespace)
     return "file"
+
+
+def get_secret(name: str, *, namespace: str | None = None) -> str | None:
+    """A stored secret from the OS store or, failing that, the private file. No environment variable here."""
+    _check_account(name)
+    backend = _backend()
+    if backend != "file":
+        found = _OS_STORES[backend][1](name, _service(namespace))
+        if found is not None:
+            return found
+    return _read_file(name, namespace)
+
+
+def delete_secret(name: str, *, namespace: str | None = None) -> bool:
+    """Forget a stored secret everywhere it may be."""
+    _check_account(name)
+    backend = _backend()
+    removed = False
+    if backend != "file":
+        removed = _OS_STORES[backend][2](name, _service(namespace))
+    return _delete_file(name, namespace) or removed
+
+
+def set_password(account: str, password: str) -> str:
+    """Store the password of an account; returns where it went (see `set_secret`)."""
+    return set_secret(account, password)
 
 
 def get_password(account: str) -> str | None:
     """The one place a stored password is read. The environment variable wins."""
     _check_account(account)
     from_env = os.environ.get(secret_env_name(account))
-    if from_env:
-        return from_env
-    backend = _backend()
-    if backend != "file":
-        found = _OS_STORES[backend][1](account)
-        if found is not None:
-            return found
-    return _read_file(account)
+    return from_env if from_env else get_secret(account)
 
 
 def delete_password(account: str) -> bool:
     """Forget the stored password everywhere it may be. The environment is left alone."""
-    _check_account(account)
-    backend = _backend()
-    removed = False
-    if backend != "file":
-        removed = _OS_STORES[backend][2](account)
-    return _delete_file(account) or removed
+    return delete_secret(account)
