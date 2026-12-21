@@ -400,6 +400,11 @@ class TestCommandTest(JevCase):
         self.assertEqual((code, out["error"]["code"], client.calls), (1, "jev_no_key", []))
 
     def test_the_engine_is_imported_only_when_a_test_really_runs(self):
+        # Other test files import the engine; start from a module table without it.
+        modules = mock.patch.dict(sys.modules)  # enterContext needs 3.11; 3.10 is supported
+        modules.start()
+        self.addCleanup(modules.stop)
+        sys.modules.pop("mail_that_matters.jev_engine", None)
         self.save_jev_key()
         self.add_account("work")
         for argv in (("jev", "status"), ("jev", "on", "--yes"), ("jev", "off"), ("jev", "on")):
