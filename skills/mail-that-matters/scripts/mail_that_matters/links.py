@@ -6,10 +6,10 @@ another (`mismatch`) is the classic phishing shape, and so is a host written in 
 import re
 import unicodedata
 from dataclasses import dataclass
-from html.parser import HTMLParser
 from urllib.parse import unquote
 
 from .domains import MAX_DOMAIN_CHARS, org_domain, punycode_domain
+from .safe_html import SafeHTMLParser
 from .sanitize import MAX_HTML_CHARS, MAX_TEXT_CHARS
 
 MAX_LINKS = 500
@@ -103,7 +103,7 @@ def _make_link(text: str, href: str) -> Link | None:
     return Link(text, host, text_domain, mismatch, any(label.startswith("xn--") for label in host.split(".")))
 
 
-class _AnchorCollector(HTMLParser):
+class _AnchorCollector(SafeHTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.found: list[tuple[str, str]] = []  # (visible text, href)

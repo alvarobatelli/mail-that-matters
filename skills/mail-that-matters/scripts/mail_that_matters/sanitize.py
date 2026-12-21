@@ -8,12 +8,12 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 
 from . import css_hide as css
 from . import css_rules
 from .domains import normalize_in_pieces
 from .html_stack import DROPPED, HIDDEN, ROOT, TABLE_ONLY_TAGS, VISIBLE, VOID_TAGS, Frame, OpenElements, make_frame
+from .safe_html import SafeHTMLParser
 
 INVISIBLE_KEY = "invisible_char"
 TRUNCATED_KEY = "truncated"
@@ -62,7 +62,7 @@ def strip_invisible(text: str) -> tuple[str, int]:
     return normalize_in_pieces("NFKC", "".join(kept)), dropped
 
 
-class _TextBuilder(HTMLParser):
+class _TextBuilder(SafeHTMLParser):
     """Walks the tags with an explicit stack, so nesting depth never reaches the recursion limit."""
 
     def __init__(self, rules: css_rules.StyleRules):

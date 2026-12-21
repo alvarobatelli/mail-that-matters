@@ -7,10 +7,10 @@ text on it is judged against every color such rules may paint and not given up o
 Nothing runs a browser: anything not simple enough to be sure about is left alone (the text stays visible).
 """
 import re
-from html.parser import HTMLParser
 from typing import NamedTuple
 
 from . import css_hide as css
+from .safe_html import SafeHTMLParser
 
 MAX_CSS_CHARS = 512 * 1024  # as much as the HTML itself (sanitize.MAX_HTML_CHARS): no padding can push a rule out
 MAX_CACHE_ENTRIES = 4096
@@ -176,7 +176,7 @@ class StyleRules:
                        css.extremes(painted))
 
 
-class _StyleCollector(HTMLParser):
+class _StyleCollector(SafeHTMLParser):
     """Collects the text of the `<style>` elements that apply to a screen."""
 
     def __init__(self):
