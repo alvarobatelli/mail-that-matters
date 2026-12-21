@@ -120,6 +120,40 @@ class AskTest(unittest.TestCase):
         self.assertTrue(rig.connections[0].closed)
 
 
+class LastUsageTest(unittest.TestCase):
+    def test_last_usage_is_the_usage_of_the_last_successful_answer(self):
+        rig = Rig((200, answer(a=0.5)), (200, json.dumps({"answers": {"a": {"noul": 0.1}}}).encode()))
+        self.assertIsNone(rig.client.last_usage)
+        rig.ask()
+        self.assertEqual(rig.client.last_usage, {"input_tokens": 10, "output_tokens": 1})
+        rig.ask()  # this answer has no usage
+        self.assertIsNone(rig.client.last_usage)
+
+    def test_a_usage_that_is_not_a_dict_is_none(self):
+        body = json.dumps({"answers": {"a": {"noul": 0.1}}, "usage": [1]}).encode()
+        rig = Rig((200, body))
+        rig.ask()
+        self.assertIsNone(rig.client.last_usage)
+
+    def test_a_failed_call_clears_it(self):
+        rig = Rig((200, answer(a=0.5)), (500, b""))
+        rig.ask()
+        with self.assertRaises(JevError):
+            rig.ask()
+        self.assertIsNone(rig.client.last_usage)
+
+    def test_openrouter_extras_in_usage_are_kept_as_they_come(self):
+        body = json.dumps({"answers": {"a": {"noul": 0.1}}, "usage": {"input_tokens": 5, "cost": 0.001}}).encode()
+        rig = Rig((200, body), key="sk-or-x")
+        rig.ask()
+        self.assertEqual(rig.client.last_usage["input_tokens"], 5)
+
+    def test_the_engine_never_logs_or_prints(self):
+        source = Path(jev_engine.__file__).read_text(encoding="utf-8")
+        for word in ("print(", "logging", "logger", "stderr", "stdout"):
+            self.assertNotIn(word, source)
+
+
 class FailureTest(unittest.TestCase):
     def code(self, rig) -> str:
         with self.assertRaises(JevError) as caught:
@@ -175,6 +209,13 @@ class FailureTest(unittest.TestCase):
             with self.subTest(error=error):
                 self.assertEqual(self.code(Rig(error)), "network")
 
+    def test_402_and_403_stop_the_pass_like_401(self):
+        for status in (401, 402, 403):
+            with self.subTest(status=status):
+                rig = Rig((status, b"{}"))
+                self.assertEqual(self.code(rig), "key_refused")
+                self.assertEqual((rig.sleeps, len(rig.log)), ([], 1))
+
     def test_other_statuses(self):
         for status, code in ((400, "bad_request"), (413, "bad_request"), (415, "bad_request"),
                              (422, "bad_request"), (500, "network"), (502, "network"), (301, "network")):
@@ -228,17 +269,17 @@ class FailureTest(unittest.TestCase):
 
 
 class DefaultConnectionTest(unittest.TestCase):
-    def test_the_real_connection_is_tls_with_a_verified_certificate_and_the_fixed_host(self):
+    def test_the_real_connection_is_tls_to_the_fixed_host_with_the_default_verifying_context(self):
         response = FakeResponse(200, answer(a=0.4))
         with mock.patch.object(http.client, "HTTPSConnection") as connection:
             connection.return_value.getresponse.return_value = response
             self.assertEqual(JevClient("sk-or-x", timeout=7.0).ask(STATE, QUESTIONS), {"a": 0.4})
-        args, kwargs = connection.call_args
-        self.assertEqual(args, ("openrouter.ai",))
-        self.assertEqual(kwargs["timeout"], 7.0)
-        context = kwargs["context"]
-        self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
+        self.assertEqual(connection.call_args, mock.call("openrouter.ai", timeout=7.0))
         connection.return_value.close.assert_called_once_with()
+
+    def test_the_default_context_of_the_standard_library_checks_certificate_and_host(self):
+        context = http.client.HTTPSConnection("openrouter.ai")._context  # what the engine's call gets
+        self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
 
     def test_the_engine_reads_no_proxy_variable(self):
         source = Path(jev_engine.__file__).read_text(encoding="utf-8").lower()

@@ -16,8 +16,8 @@ from pathlib import Path
 from . import cli, port_runtime, port_scan
 
 PKG_DIR = Path(__file__).resolve().parent
-ENGINE_FILES = frozenset({"imap_direct.py", "jev_engine.py"})  # the only files that may open a network connection
-HTTP_CLIENT_FILES = frozenset({"jev_engine.py"})  # the only file that may import http.client
+ENGINE_FILES = frozenset({"imap_direct.py"})  # the only file that may use imaplib, socket and ssl
+HTTP_CLIENT_FILES = frozenset({"jev_engine.py"})  # the only file that may import http.client (and no socket, no ssl)
 JEV_ENGINE = "jev_engine.py"
 
 # Names the write plan creates. No module of the AI port may import them.
@@ -184,8 +184,8 @@ def read_only_imap(pkg_dir: Path = PKG_DIR) -> dict:
 
 
 def no_network_outside_engines(pkg_dir: Path = PKG_DIR) -> dict:
-    """imaplib, socket and ssl only in the engine files; http.client only in the Jev engine; nobody reaches
-    for urllib.request."""
+    """imaplib, socket and ssl only in imap_direct; http.client only in the Jev engine, which gets nothing else;
+    nobody reaches for urllib.request."""
     def visit(rel, tree):
         refused = tuple(n for n in _NEVER_IMPORTED if n != "http.client" or rel not in HTTP_CLIENT_FILES)
         for line, dotted in _imports(tree):

@@ -210,9 +210,21 @@ class NetworkTest(unittest.TestCase):
             with self.subTest(source=source), package(jev_engine=source) as folder:
                 self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
 
-    def test_jev_engine_may_use_the_network_modules_the_other_engine_uses(self):
-        with package(jev_engine="import socket\nimport ssl\nimport http.client\n") as folder:
+    def test_jev_engine_gets_http_client_and_nothing_else_of_the_network(self):
+        with package(jev_engine="import http.client\nimport json\nimport time\n") as folder:
             self.assertTrue(passes(port_checks.no_network_outside_engines(folder)))
+        for source in ("import socket\n", "import ssl\n", "import imaplib\n", "from socket import create_connection\n",
+                       "from ssl import create_default_context\n", "import http.client\nimport socket\n"):
+            with self.subTest(source=source), package(jev_engine=source) as folder:
+                self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
+
+    def test_socket_in_jev_engine_fails_and_the_real_package_still_passes(self):
+        with package(jev_engine="import socket\n") as folder:
+            self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
+        with package(jev_engine="import ssl\n") as folder:
+            self.assertFalse(passes(port_checks.no_network_outside_engines(folder)))
+        self.assertTrue(passes(port_checks.no_network_outside_engines()))
+        self.assertEqual(port_checks.ENGINE_FILES, {"imap_direct.py"})
 
     def test_harmless_urllib_and_http_modules_pass(self):
         with package(mod="from urllib.parse import unquote\nimport http\nimport urllib.parse\n") as folder:

@@ -1,6 +1,9 @@
 """The network engine of the optional Jev pass: one POST to one of two fixed hosts, and nothing else.
 
 Only this file and `imap_direct.py` may open a connection, and only this file may import `http.client`.
+Its one network import is `http.client`: no `socket`, `ssl` or `imaplib` (the scoreboard refuses them here).
+Without a context, `HTTPSConnection` uses the standard library's default one: TLS with the certificate and
+the host name checked.
 The scoreboard (`port_checks.jev_fixed_hosts`) reads this source and fails if a connection is opened to a
 host that does not come from `SERVICES`, or if any request is not a POST. So the host table below is the
 whole network surface: the configuration picks *which* of the two, never an address.
@@ -10,7 +13,6 @@ travels in a header, so neither is ever put into a message.
 """
 import http.client
 import json
-import ssl
 import time
 
 MODEL = "jev-1.16.0"
@@ -22,6 +24,7 @@ ERROR_CODES = frozenset({"key_refused", "rate_limited", "timeout", "bad_request"
 
 _OPENROUTER_KEY_PREFIX = "sk-or-"
 _BUSY = frozenset({429, 529})  # "try again later": both are retried with a growing wait
+_KEY_STATUS = frozenset({401, 402, 403})  # refused key, no credit left, key not allowed: the pass stops
 _MAX_ANSWER_BYTES = 1_000_000
 
 
@@ -41,11 +44,15 @@ class JevError(Exception):
 
 
 class JevClient:
-    """Asks the Jev service questions about one message state. Safe to share between threads: a call keeps
-    its own connection and the client holds no state that a call changes.
+    """Asks the Jev service questions about one message state. A call keeps its own connection, so the client
+    can be shared between threads; `last_usage` is the one shared field (the last call to finish wins, so it
+    is exact only for one thread at a time).
+
+    `last_usage`: the `usage` dict of the last successful answer (token counts), or None when the answer had
+    none or the last call failed. It is for the bench to read; nothing logs it.
 
     `connection_factory(host, timeout)` returns an object with `request`, `getresponse` and `close` (a test
-    double); without it the real TLS connection is used, with the certificate checked.
+    double); without it the real TLS connection is used.
     """
 
     def __init__(self, key: str, *, timeout: float = 10.0, retries: int = 2, sleep=time.sleep,
@@ -56,15 +63,17 @@ class JevClient:
         self._key = key
         self._sleep = sleep
         self._factory = connection_factory
-        self._context = None if connection_factory else ssl.create_default_context()
+        self.last_usage: dict | None = None
 
     def ask(self, state: dict, questions: dict) -> dict[str, float]:
         """The `noul` value (the probability of "yes", 0 to 1) of each question, by name."""
+        self.last_usage = None
         body = json.dumps({"model": MODEL, "state": state, "questions": questions}).encode("utf-8")
         for attempt in range(self.retries + 1):
             status, raw = self._post(body)
             if status == 200:
-                return _noul_values(raw, questions)
+                values, self.last_usage = _parse_answer(raw, questions)
+                return values
             if status in _BUSY:
                 if attempt < self.retries:
                     self._sleep(2 ** attempt)  # 1 s, then 2 s
@@ -96,18 +105,18 @@ class JevClient:
         host = SERVICES[self.service][0]
         if self._factory is not None:
             return self._factory(host, self.timeout)
-        return http.client.HTTPSConnection(host, timeout=self.timeout, context=self._context)
+        return http.client.HTTPSConnection(host, timeout=self.timeout)
 
 
 def _code_for_status(status: int) -> str:
-    if status == 401:
+    if status in _KEY_STATUS:
         return "key_refused"
     if 400 <= status < 500:
         return "bad_request"
     return "network"
 
 
-def _noul_values(raw: bytes, questions: dict) -> dict[str, float]:
+def _parse_answer(raw: bytes, questions: dict) -> tuple[dict[str, float], dict | None]:
     if len(raw) > _MAX_ANSWER_BYTES:
         raise JevError("bad_answer")
     try:
@@ -124,4 +133,5 @@ def _noul_values(raw: bytes, questions: dict) -> dict[str, float]:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
             raise JevError("bad_answer")  # also catches NaN: it is in no range
         values[name] = float(value)
-    return values
+    usage = data.get("usage")
+    return values, usage if isinstance(usage, dict) else None
