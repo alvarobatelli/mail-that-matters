@@ -50,7 +50,9 @@ If the skill does not show up, close Claude Code and open it again. Then ask you
 | Agent | Status |
 |---|---|
 | Claude Code | Tested. |
-| Codex, Gemini CLI, Antigravity, Cursor and other agents that read skills and can run terminal commands | Should work, but not tested yet. Copy the folder `skills/mail-that-matters` into your agent's skills folder. |
+| Codex, Gemini CLI, Antigravity, Cursor and other agents that read skills and can run terminal commands | Should work, but not tested yet. Install as below. |
+
+To install it for these agents, run this in a terminal (not in the chat): `npx skills add alvarobatelli/mail-that-matters -g`. The installer needs Node.js 22.20 or newer. It puts the skill in `~/.agents/skills/mail-that-matters`, a shared folder that the installer lists many agents as reading, and links it into Claude Code. If your agent reads another folder, copy `skills/mail-that-matters` there by hand (Codex reads `~/.codex/skills`).
 
 ## Try the demo in 30 seconds
 
@@ -212,6 +214,6 @@ Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de
 
 **Ainda não funciona:** Outlook.com e Hotmail (a Microsoft exige login OAuth, ainda não feito) e, talvez, contas Google de trabalho ou escola (o administrador decide). Veja "Advanced setup".
 
-**Agentes:** testado no Claude Code. Codex, Gemini CLI, Antigravity, Cursor e outros que leem skills e rodam comandos no terminal devem funcionar, mas ainda não foram testados.
+**Agentes:** testado no Claude Code. Codex, Gemini CLI, Antigravity, Cursor e outros que leem skills e rodam comandos no terminal devem funcionar, mas ainda não foram testados. Para instalar nesses agentes, rode num terminal `npx skills add alvarobatelli/mail-that-matters -g` (o instalador precisa do Node.js 22.20 ou mais novo). Se o seu agente lê outra pasta de skills, copie `skills/mail-that-matters` para lá (o Codex lê `~/.codex/skills`).
 
 **Privacidade:** só lê. Códigos e links de redefinição de senha ficam escondidos da IA. O texto dos e-mails vai só para a IA que você já usa. Sem rastreamento, sem servidor.

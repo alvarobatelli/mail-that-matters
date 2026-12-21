@@ -58,6 +58,11 @@ Gmail and any other IMAP mailbox work with an app password. For Gmail it needs 2
 3. `mtm.py accounts password-save <name>` stores the password and deletes the file.
 4. `mtm.py accounts test [<name>]` tries to log in and read the inbox, and answers in plain words. Report the answer. `mtm.py accounts list` lists the accounts and never shows passwords.
 
+To remove an account or uninstall, only when the user asks for it:
+
+- Remove an account: run `mtm.py accounts remove <name>`. It only previews what would be deleted (the account, its stored password, its memory of what was already read). Show the preview, and run `mtm.py accounts remove <name> --yes` only after the user says yes.
+- Uninstall: run `mtm.py uninstall`. It only previews everything the tool keeps on the computer. Show the preview, and run `mtm.py uninstall --yes` only after the user says yes. Then tell the user to remove the skill from their agent as usual.
+
 ## 6. Demo mode
 
 If there is no account yet, or the user wants to try it, run `mtm.py triage --demo`. It reads twelve made-up messages, including scams and a hidden instruction, and nothing touches a real mailbox. `mtm.py show <ref> --demo` works the same way.
