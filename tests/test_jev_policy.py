@@ -70,9 +70,12 @@ class ReviewTest(unittest.TestCase):
         late = candidate()
         jev_policy.apply_review(late, {"states_deadline": 0.79})
         self.assertEqual(late.signals, [])
-        alone = candidate()
-        jev_policy.apply_review(alone, {"states_deadline": 0.8})
-        self.assertEqual((alone.signals, alone.jev_band), (["jev:deadline"], None))  # a signal, never a band
+        for answers in ({"states_deadline": 0.99},
+                        {"states_deadline": 0.99, "asks_action": 0.9, "written_to_recipient": 0.69},
+                        {"states_deadline": 0.99, "asks_action": 0.79, "written_to_recipient": 0.9}):
+            alone = candidate()
+            jev_policy.apply_review(alone, answers)  # not promoted: no deadline signal on its own
+            self.assertEqual((alone.signals, alone.jev_band), ([], None), answers)
 
     def test_auto_reply_sinks_only_at_score_0(self):
         c = candidate(score=0)

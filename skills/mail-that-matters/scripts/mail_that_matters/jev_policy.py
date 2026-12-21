@@ -71,8 +71,8 @@ def apply_review(c: Candidate, answers: dict[str, float]) -> None:
     if _p(answers, "asks_action") >= ASKS_ACTION_MIN and _p(answers, "written_to_recipient") >= WRITTEN_TO_RECIPIENT_MIN:
         c.jev_band = 1
         _signal(c, SIGNAL_ASKS_ACTION)
-    if _p(answers, "states_deadline") >= DEADLINE_MIN:
-        _signal(c, SIGNAL_DEADLINE)
+        if _p(answers, "states_deadline") >= DEADLINE_MIN:  # a deadline counts only on a promoted item
+            _signal(c, SIGNAL_DEADLINE)
     suspicious = c.verdict is not None and c.verdict.status == "suspicious"
     if _p(answers, "auto_reply") >= AUTO_REPLY_MIN and c.score == 0 and c.jev_band != 1 and not suspicious:
         c.jev_sink = True
