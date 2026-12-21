@@ -12,7 +12,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from .domains import MAX_DOMAIN_CHARS, MAX_LABEL_CHARS, address_domain, fold, punycode_domain, read_mailbox
+from .domains import (MAX_DOMAIN_CHARS, MAX_LABEL_CHARS, address_domain, fold, punycode_domain, read_mailbox,
+                      read_mailboxes)
 
 MAX_SUBJECT_CHARS = 4096
 MAX_BODY_CHARS = 200_000
@@ -21,6 +22,7 @@ MAX_PHRASE_CHARS = 200
 MAX_PHRASE_WORDS = 8
 MAX_ADDRESS_CHARS = 254
 MAX_LOCAL_CHARS = 64
+MAX_TO_ADDRESSES = 200
 FOLD_PIECE_CHARS = 1000
 
 _WORD = re.compile(r"[^\W_]+")
@@ -171,3 +173,19 @@ def domain_suffixes(domain: str) -> list[str]:
 def domain_listed(domain: str, listed) -> bool:
     """True when `domain` equals a listed domain or is a subdomain of one (whole labels only)."""
     return any(suffix in listed for suffix in domain_suffixes(domain))
+
+
+def addressed_to(c, account_email: str) -> bool:
+    """True when the account's address is one of the To addresses of the candidate `c` (case does not matter)."""
+    try:
+        mine = normalize_address(account_email)
+    except ValueError:
+        return False
+    for value in c.header_values("to"):
+        for _name, address in (read_mailboxes(value) or [])[:MAX_TO_ADDRESSES]:  # unreadable value: no addresses
+            try:
+                if normalize_address(address) == mine:
+                    return True
+            except ValueError:
+                continue
+    return False
