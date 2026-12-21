@@ -78,13 +78,23 @@ def _attention(c: Candidate) -> bool:
     return c.unreadable or (c.verdict is not None and c.verdict.status == "suspicious")
 
 
+def _band(c: Candidate) -> int:
+    """0 important, 1 needs a look, 2 the rest. The optional Jev pass can only move an item from 2 to 1 (a
+    `jev_band` of 1); it never reaches band 0 and never leaves band 1 for band 2."""
+    if c.score >= IMPORTANT_THRESHOLD:
+        return 0
+    band = 1 if _attention(c) else 2
+    return 1 if band == 2 and c.jev_band == 1 else band
+
+
 def _order_key(group) -> tuple:
     """Top band: important (score at or above the threshold), suspicious ones among them. Then the doubtful
-    ones that need a look (suspicious or unreadable, low score), then the rest. Within a band: score, then date."""
+    ones that need a look (suspicious or unreadable, low score, or promoted by Jev), then the rest, where the
+    ones Jev found to be automatic replies come last. Within a band: score, then date."""
     c = group.lead
-    band = 0 if c.score >= IMPORTANT_THRESHOLD else (1 if _attention(c) else 2)
+    band = _band(c)
     when = _when(c)
-    return band, -c.score, -(when.timestamp() if when else float("-inf"))
+    return band, band == 2 and c.jev_sink, -c.score, -(when.timestamp() if when else float("-inf"))
 
 
 def _item(group) -> dict:
@@ -109,10 +119,11 @@ def _ignored_entry(c: Candidate, reason: str) -> dict:
 
 def level1(groups, ignored: Counter, errors: list[dict], totals: dict, limit: int, *,
            ignored_items: list[tuple[Candidate, str]] | None = None, offset: int = 0, renumbered=(),
-           warnings=()) -> dict:
+           warnings=(), jev: dict | None = None) -> dict:
     """The first handoff. `totals` carries `new`, `accounts` and `skipped_backlog`; the rest is counted here.
     `ignored_items` (candidate, reason) pairs are listed only when given (the "show ignored" request);
-    `offset` skips that many lines first (the "again" request lists what the last run left out)."""
+    `offset` skips that many lines first (the "again" request lists what the last run left out).
+    `jev` is the summary of the optional Jev pass (`jev_policy.summary`); without it the field says "off"."""
     ordered = sorted(groups, key=_order_key)
     items = [_item(group) for group in ordered[offset:offset + limit]]
     notes = list(warnings)
@@ -128,6 +139,7 @@ def level1(groups, ignored: Counter, errors: list[dict], totals: dict, limit: in
         if len(ignored_items) > MAX_IGNORED_LISTED:
             notes.append("ignored_list_truncated")
     payload.update({"account_errors": list(errors), "renumbered": list(renumbered), "warnings": notes})
+    payload["jev"] = jev or {"status": "off"}
     return payload
 
 
