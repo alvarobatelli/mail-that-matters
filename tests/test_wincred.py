@@ -23,7 +23,8 @@ class WincredErrorsTest(unittest.TestCase):
             getattr(api, name).return_value = 0
         patches = [
             mock.patch.object(wincred, "_api", return_value=(api, _Cred, ctypes.POINTER(_Cred))),
-            mock.patch.object(wincred.ctypes, "get_last_error", return_value=last_error),
+            # create=True: ctypes has no get_last_error / WinError off Windows, and these tests run everywhere.
+            mock.patch.object(wincred.ctypes, "get_last_error", create=True, return_value=last_error),
             mock.patch.object(
                 wincred.ctypes, "WinError", create=True,
                 side_effect=lambda code: OSError(f"windows error {code}"),
