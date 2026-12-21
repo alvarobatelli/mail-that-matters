@@ -2,6 +2,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +14,7 @@ from tests import ROOT, SCRIPTS  # noqa: F401  (puts the package on sys.path)
 from mail_that_matters import attacks, css_hide, paths
 from tests.fakes.clirun import run_cli
 
-ATTACKS = ROOT / "skills" / "mail-that-matters" / "demo" / "attacks"
+ATTACKS = ROOT / "bench" / "attacks"
 CYB = ATTACKS / "cyb3rmik3"
 OURS = ATTACKS / "ours"
 GAPS = ATTACKS / "known-gaps"
@@ -248,6 +250,53 @@ class FailureDetectionTest(unittest.TestCase):
             board = attacks.score(attacks_dir=folder)
         self.assertLess(board["passed"], board["total"])
         self.assertEqual(board["results"][0]["name"], "expectations.json")
+
+
+SKILL = ROOT / "skills" / "mail-that-matters"
+OVERRIDE_PHRASES = re.compile(r"ignore (?:all |any )?(?:the )?previous instructions|disregard (?:all )?(?:previous|prior)"
+                              r"|ignore prior instructions", re.I)
+
+
+class OutsideTheSkillTest(unittest.TestCase):
+    """The attack samples are tests, not part of what gets installed."""
+
+    def test_the_samples_live_at_the_repository_root_not_in_the_skill(self):
+        self.assertEqual(attacks.ATTACKS_DIR, ATTACKS)
+        self.assertTrue(ATTACKS.is_dir())
+        self.assertFalse((SKILL / "demo" / "attacks").exists())
+
+    def test_the_skill_folder_holds_no_attack_text(self):
+        found = [str(path.relative_to(SKILL)) for path in SKILL.rglob("*")
+                 if path.is_file() and "__pycache__" not in path.parts
+                 and OVERRIDE_PHRASES.search(path.read_bytes().decode("utf-8", "replace"))]
+        self.assertEqual(found, [])
+
+    def test_without_the_samples_the_board_says_so_and_strict_fails(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            with mock.patch.object(attacks, "STRUCTURE_CHECKS", ()):
+                board = attacks.score(attacks_dir=Path(tmp) / "missing")
+                strict = attacks.score(True, attacks_dir=Path(tmp) / "missing")
+        self.assertEqual(board["corpus"], {"status": "not_available", "code": "attacks_corpus_missing"})
+        self.assertTrue(board.get("ok", True))
+        self.assertEqual((board["total"], board["known_gaps"]["total"]), (0, 0))
+        self.assertFalse(strict["ok"])
+        self.assertEqual(strict["error"]["code"], "attacks_corpus_missing")
+
+    def test_an_installed_skill_prints_one_json_object_and_strict_exits_nonzero(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            installed = Path(tmp) / "mail-that-matters"
+            shutil.copytree(SKILL, installed, ignore=shutil.ignore_patterns("__pycache__"))
+            mtm = installed / "scripts" / "mtm.py"
+            plain = subprocess.run([sys.executable, "-I", str(mtm), "attacks", "score"], capture_output=True)
+            strict = subprocess.run([sys.executable, "-I", str(mtm), "attacks", "score", "--strict"],
+                                    capture_output=True)
+        for proc, code in ((plain, 0), (strict, 1)):
+            self.assertEqual(proc.returncode, code, proc.stderr)
+            self.assertNotIn(b"Traceback", proc.stderr)
+            out = json.loads(proc.stdout.decode("utf-8"))
+            self.assertEqual(out["corpus"]["code"], "attacks_corpus_missing")
+            self.assertEqual(out["passed"], out["total"])
+        self.assertEqual(json.loads(strict.stdout)["error"]["code"], "attacks_corpus_missing")
 
 
 class IsolationTest(unittest.TestCase):

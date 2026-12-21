@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Attack samples moved out of the installable skill folder: they now live in `bench/attacks/` at the repository root and are used only by the test suite. `attacks score` run from an installed skill (no samples) reports the sample checks as not available (`attacks_corpus_missing`) and `--strict` fails. The hidden sentence of demo message 11 no longer spells an instruction-override phrase; it is still a hidden order to an AI and is still stripped and flagged.
+
 ## 1.0.0 - 2026-12-21
 
 First release. Read-only email triage for your coding agent, Python standard library only.

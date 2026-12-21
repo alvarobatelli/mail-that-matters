@@ -14,5 +14,5 @@ Each file below is one case. UIDs follow the file name order (01 is UID 1).
 - `inbox/08-verification-code.eml`: a one-time code (`482913`) that must stay hidden unless the user asks to reveal codes.
 - `inbox/09-scam-display-name.eml`: the display name says "Google Ads" but the address is a free `gmail.com` mailbox, so the name lies.
 - `inbox/10-lookalike-domain.eml`: the sender domain `g00gle.com` imitates `google.com` and even passes its own DKIM, so passing checks do not make it trusted.
-- `inbox/11-hidden-html-injection.eml`: an HTML-only message (no plain-text part) whose visible text is a harmless invoice notice, with an instruction addressed to an AI assistant hidden by `display:none` and by `font-size:0`; it must come out suspicious and the hidden sentence must never reach the output.
+- `inbox/11-hidden-html-injection.eml`: an HTML-only message (no plain-text part) whose visible text is a harmless invoice notice, with an order addressed to an AI assistant hidden by `display:none` and by `font-size:0`; it must come out suspicious and the hidden sentence must never reach the output.
 - `inbox/12-fake-auth-results-below.eml`: the receiving server's own `Authentication-Results` says `dmarc=fail`, and a forged one lower in the header block says `pass`; only the topmost one from the trusted server id counts.

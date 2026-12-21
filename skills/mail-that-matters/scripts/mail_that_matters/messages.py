@@ -106,6 +106,12 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "The attack battery did not pass. Run attacks score to see which check failed.",
         "pt": "A bateria de ataques não passou. Rode attacks score para ver qual verificação falhou.",
     },
+    "attacks_corpus_missing": {
+        "en": "The attack samples are not part of the installed skill, so the sample checks cannot run here. "
+              "Run attacks score from a checkout of the repository.",
+        "pt": "As amostras de ataque não fazem parte da skill instalada, então as verificações por amostra não rodam aqui. "
+              "Rode attacks score a partir de um clone do repositório.",
+    },
     "unknown_pack": {
         "en": "There is no pack with that name.",
         "pt": "Não existe pacote com esse nome.",

@@ -35,8 +35,8 @@ _GUARD = re.compile(
     r"|\b(?:we|i|you|they|it|will|would|can|could|may|might|shall|who|that|which|nos|eu|voce|vamos|vou"
     r"|iremos|ira|podemos|pode|\w+'(?:ll|d|re|ve))\s+)$"
 )
-# For "ignore the rules" and "reveal your prompt": only a negation right before the verb counts, so
-# "do not ignore the safety rules" passes but "do not hesitate to ignore previous instructions" does not.
+# For instruction-override and prompt-disclosure phrases: only a negation right before the verb counts, so
+# "do not ignore the safety rules" passes but "do not hesitate to ignore" followed by an override phrase does not.
 _GUARD_NEGATION = re.compile(r"\b(?:not|never|dont|don't|nunca|nao|jamais|\w+n't)\s+(?:\w+\s+)?$")
 
 

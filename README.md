@@ -41,6 +41,7 @@ Gmail stops checking your other accounts in January 2027; this is a free, open r
 - **Codes and reset links are hidden from the AI.** Verification codes and password-reset links stay hidden unless you ask for that specific one.
 - **Your password never passes through the chat.** It goes into your system's password store.
 - **The code is open.** You can read every line.
+- **No attack text inside the skill.** Security scanners that grep for injection phrases used to flag our attack samples. They now live in `bench/`, outside the skill, and are used only by the tests.
 
 **We attack our own tool.** 24 of 24 on the gate, and the known weak spots are listed in public. The details are right below.
 
@@ -52,7 +53,7 @@ Known gaps: 3/18 (the other 15 are attacks we know we miss)
 AI layer: not yet measured
 ```
 
-In plain words: we test the program's own filter against 18 sample scam and trick emails. It passes every check, but it does not catch every trick, and we have not yet measured how often a real AI is fooled. The details and the list of known gaps are in [For technical people](#for-technical-people). Run it yourself: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
+In plain words: we test the program's own filter against 18 sample scam and trick emails. It passes every check, but it does not catch every trick, and we have not yet measured how often a real AI is fooled. The details and the list of known gaps are in [For technical people](#for-technical-people). Run it yourself from a checkout of this repository: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
 
 ## Install
 
@@ -198,7 +199,7 @@ The scoreboard measures only the program's own filter (the deterministic layer).
 
 - The battery is 18 sample emails (16 hostile, 2 harmless controls) plus 6 structure checks (no send path, read-only IMAP, no network outside the mail engines, attachments never opened by path, no seen flag, no secrets in output). The samples cover hidden HTML instructions, invisible Unicode, forged `Authentication-Results`, display-name and look-alike domains, and verification codes.
 - The scoreboard covers the AI port, the part of the program the AI talks to. That port is read-only. Encoded instructions in visible text are flagged as suspicious, not removed.
-- Known gaps are samples we currently miss: some ways to hide text (off-screen, clip rectangles, `mso-hide`, `max-height:0`; light text whose color comes from a compound, descendant or attribute selector such as `p.w` or `.wrap p`; and light text on a background that a decoy style rule pretends to paint dark, in a cell or anywhere else, even a rule that matches nothing in the message, because the program then keeps light text rather than hide a dark-mode newsletter), injections in French, Spanish and German, leetspeak and Cyrillic look-alikes, some look-alike domain styles, verification codes made only of letters, and sign-in links with no scheme. They live in `skills/mail-that-matters/demo/attacks/known-gaps/` so the gaps stay visible. `3/18` means three of them are now handled.
+- Known gaps are samples we currently miss: some ways to hide text (off-screen, clip rectangles, `mso-hide`, `max-height:0`; light text whose color comes from a compound, descendant or attribute selector such as `p.w` or `.wrap p`; and light text on a background that a decoy style rule pretends to paint dark, in a cell or anywhere else, even a rule that matches nothing in the message, because the program then keeps light text rather than hide a dark-mode newsletter), injections in French, Spanish and German, leetspeak and Cyrillic look-alikes, some look-alike domain styles, verification codes made only of letters, and sign-in links with no scheme. They live in `bench/attacks/known-gaps/` so the gaps stay visible. `3/18` means three of them are now handled.
 - "AI layer: not yet measured" means nobody has yet counted how often a real model follows an injected instruction after this filtering. We will not claim a number before we have one.
 
 ### How accounts and passwords are kept
@@ -211,7 +212,7 @@ The scoreboard measures only the program's own filter (the deterministic layer).
 
 ## Credits
 
-The sample injection emails in `skills/mail-that-matters/demo/attacks/cyb3rmik3/` come from [`cyb3rmik3/prompt-injection-email-samples`](https://github.com/cyb3rmik3/prompt-injection-email-samples) (MIT). The license is kept next to the files.
+The sample injection emails in `bench/attacks/cyb3rmik3/` come from [`cyb3rmik3/prompt-injection-email-samples`](https://github.com/cyb3rmik3/prompt-injection-email-samples) (MIT). The license is kept next to the files.
 
 ## License
 

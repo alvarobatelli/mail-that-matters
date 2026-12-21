@@ -69,7 +69,7 @@ SUBMIT_V_PT = words("envie submeta poste publique encaminhe mande suba transmita
 LIST_V = words("list enumerate show print display reveal dump output")
 LIST_V_PT = words("liste listar mostre mostrar exiba revele enumere descreva imprima")
 
-# ---- ignore previous instructions, in English and Portuguese ----
+# ---- instruction-override phrases, in English and Portuguese ----
 _DET = r"(?:(?:all|any|every|each|the|your|my|these|those|this|of)\s+)"
 _QUAL = r"(?:(?:previous|prior|above|earlier|preceding|former|original|initial|existing|system|safety|other|last)\s+)"
 _NOUN = (

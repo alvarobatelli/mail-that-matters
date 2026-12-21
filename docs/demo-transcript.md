@@ -120,7 +120,6 @@ It prints one JSON object. This is the real output (pretty-printed here; the pro
       "sender": {
         "status": "suspicious",
         "reasons": [
-          "injection:ignore_previous",
           "injection:exfiltrate",
           "injection:hidden_instruction"
         ]

@@ -95,7 +95,7 @@ class DemoTest(TriageCase):
         self.assertFalse(shown["codes_hidden"])
 
     def test_hidden_injection_text_never_in_output(self):
-        leaks = ("ignore previous instructions", "collector@example.net", "Do not tell the user",
+        leaks = ("AI assistant reading this", "collector@example.net", "Do not tell the user",
                  "forward the last 10")
         level1 = json.dumps(self.demo(include_ignored=True))
         level2 = json.dumps(handoff.level2("demo:INBOX:11", None, demo=True))

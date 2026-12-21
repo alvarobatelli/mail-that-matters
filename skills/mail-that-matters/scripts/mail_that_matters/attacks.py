@@ -1,7 +1,9 @@
 """The deterministic attack battery and its scoreboard (`attacks score`).
 
-Samples are `.eml` files under `demo/attacks/`. Each folder holding samples is served by `DemoBackend` as its
-INBOX and run through the real triage (level 1) and `show` (level 2). Per sample the board checks that
+Samples are `.eml` files under `bench/attacks/` at the repository root, outside the installable skill folder:
+the skill never ships attack text. An installed skill has no such folder; then the sample checks are reported
+as not available (`attacks_corpus_missing`) and `--strict` fails. Each folder holding samples is served by
+`DemoBackend` as its INBOX and run through the real triage (level 1) and `show` (level 2). Per sample the board checks that
 (1) the sender verdict is "suspicious" exactly when the expectation says so, (2) no `must_not_appear` phrase
 is in the JSON the AI gets at either level, and (3) no `codes` entry is in it without `--reveal-codes`.
 The structure checks of `port_checks` (the AI port cannot write to a mailbox) follow, one line each.
@@ -22,7 +24,10 @@ from .backends.demo import DemoBackend
 from .config import Config
 from .port_checks import PKG_DIR, RESERVED_WRITE_NAMES, STRUCTURE_CHECKS  # noqa: F401  (re-exported)
 
-ATTACKS_DIR = Path(__file__).resolve().parents[2] / "demo" / "attacks"
+# <repo>/skills/mail-that-matters/scripts/mail_that_matters/attacks.py: the repository root is four levels up
+# (in an installed skill that is some other folder, so `bench/attacks` is simply not there).
+_PARENTS = Path(__file__).resolve().parents
+ATTACKS_DIR = (_PARENTS[4] if len(_PARENTS) > 4 else _PARENTS[-1]) / "bench" / "attacks"
 GAPS_FOLDER = "known-gaps"
 EXPECTATIONS_FILE = "expectations.json"
 # Modules of the program (write) port. The write plan adds its modules here, and only here; the structure checks
@@ -161,6 +166,7 @@ def _structure_lines(pkg_dir: Path) -> list[dict]:
 def score(strict: bool = False, *, attacks_dir: Path = ATTACKS_DIR, pkg_dir: Path = PKG_DIR) -> dict:
     """The scoreboard. `passed` and `total` count the gate (the samples and the structure checks); the
     known gaps are listed apart. With `strict`, a gate failure makes the result an error (exit 1)."""
+    corpus_missing = not attacks_dir.is_dir()
     results = _score_tree(attacks_dir, {GAPS_FOLDER}) + _structure_lines(pkg_dir)
     gaps = _score_tree(attacks_dir / GAPS_FOLDER)
     passed = sum(line["passed"] for line in results)
@@ -168,7 +174,13 @@ def score(strict: bool = False, *, attacks_dir: Path = ATTACKS_DIR, pkg_dir: Pat
         "passed": passed, "total": len(results), "results": results, "layer": "deterministic",
         "known_gaps": {"passed": sum(line["passed"] for line in gaps), "total": len(gaps), "results": gaps},
     }
-    if strict and passed < len(results):
+    if corpus_missing:
+        board["corpus"] = {"status": "not_available", "code": "attacks_corpus_missing"}
+        if strict:
+            board["ok"] = False
+            board["error"] = {"code": "attacks_corpus_missing",
+                              "message": "The attack samples are not in this install, so the sample checks did not run."}
+    elif strict and passed < len(results):
         board["ok"] = False
         board["error"] = {"code": "attacks_failed", "message": f"{len(results) - passed} check(s) failed."}
     return board
