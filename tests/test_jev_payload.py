@@ -1,5 +1,6 @@
 import json
 import re
+import time
 import unittest
 
 from tests import SCRIPTS  # noqa: F401  (puts the scripts folder on sys.path)
@@ -60,6 +61,104 @@ class ScrubTest(unittest.TestCase):
         self.assertEqual(jp.scrub(None), "")
         self.assertEqual(jp.scrub(""), "")
         self.assertIsInstance(jp.scrub("x@y " * 200_000), str)
+
+
+class ScrubSpeedTest(unittest.TestCase):
+    LIMIT_SECONDS = 0.5
+
+    def test_hostile_shapes_stay_linear(self):
+        shapes = {
+            "letters": "a" * 20000,
+            "cjk": "こんにちは世界" * 3000,
+            "base64": "QUJD" * 5000,
+            "digits": "1" * 20000,
+            "dashes": "-" * 20000,
+            "dots": "." * 20000,
+            "labels": "a." * 10000,
+            "on lines": "On\n" * 6000,
+            "from lines": "From: x\n" * 2500,
+            "spaced at": "a @ " * 5000,
+            "long lines": ("On " + "b" * 297 + "\n") * 65,
+            "schemes": "ab://" * 4000,
+            "at signs": "x@y " * 5000,
+        }
+        for name, text in shapes.items():
+            started = time.perf_counter()
+            self.assertIsInstance(jp.scrub(text), str)
+            self.assertLess(time.perf_counter() - started, self.LIMIT_SECONDS, name)
+
+
+class QuotedMailTest(unittest.TestCase):
+    OLD = "Texto privado antiguo con el saldo 12.345,67"
+
+    def assertCut(self, reply: str):
+        out = jp.scrub("Thanks, noted.\n" + reply)
+        self.assertEqual(out.strip(), "Thanks, noted.", reply)
+
+    def test_spanish(self):
+        self.assertCut(f"El lun, 21 dic 2026 a las 10:00, Ana <ana@example.org> escribió:\n{self.OLD}\n")
+
+    def test_french(self):
+        self.assertCut(f"Le lun. 21 déc. 2026 à 10:00, Ana <ana@example.org> a écrit :\n{self.OLD}\n")
+
+    def test_german(self):
+        self.assertCut(f"Am Mo., 21. Dez. 2026 um 10:00 Uhr schrieb Ana <ana@example.org>:\n{self.OLD}\n")
+
+    def test_italian(self):
+        self.assertCut(f"Il giorno lun 21 dic 2026 alle ore 10:00 Ana <ana@example.org> ha scritto:\n{self.OLD}\n")
+
+    def test_space_before_colon_and_three_line_wrap(self):
+        self.assertCut(f"On Mon, Dec 21, 2026 at 10:00 AM Ana\n<ana@example.org>\nwrote :\n{self.OLD}\n")
+
+    def test_outlook_blocks(self):
+        for header in ("From: Ana <ana@example.org>\nSent: Monday, December 21, 2026 10:00\nTo: Sam\nSubject: Hi\n",
+                       "De: Ana <ana@example.org>\nEnviada: segunda-feira, 21 de dezembro de 2026\nPara: Sam\n",
+                       "Von: Ana <ana@example.org>\nGesendet: Montag, 21. Dezember 2026\nAn: Sam\n",
+                       "De : Ana\nEnvoyé : lundi 21 décembre 2026\nÀ : Sam\n",
+                       "Da: Ana\nInviato: lunedì 21 dicembre 2026\nA: Sam\n"):
+            rule = jp.scrub("Thanks, noted.\n________________________________\n" + header + self.OLD)
+            self.assertEqual(rule.strip(), "Thanks, noted.\n________________________________")  # only the rule stays
+            self.assertCut(header + self.OLD)
+
+    def test_original_message_rules(self):
+        for title in ("Original Message", "Mensagem original", "Mensaje original", "Message d'origine",
+                      "Ursprüngliche Nachricht", "Messaggio originale"):
+            self.assertCut(f"-----{title}-----\n{self.OLD}\n")
+
+    def test_plain_sentences_are_kept(self):
+        text = "Le rapport est prêt.\nFrom now on we meet at noon.\nA: the plan is simple."
+        self.assertEqual(jp.scrub(text), text)
+
+    def test_html_only_spanish_reply_through_the_candidate(self):
+        html = ("<p>Gracias, lo reviso.</p><div>El lun, 21 dic 2026 a las 10:00, Ana &lt;ana@example.org&gt; escribió:"
+                f"<blockquote>{self.OLD}</blockquote></div>")
+        c = inline({"Content-Type": "text/html; charset=utf-8"}, html)
+        state = jp.review_state(c, ACCOUNT_EMAIL)
+        self.assertEqual(state["excerpt"], "Gracias, lo reviso.")
+
+
+class PhoneAndLinkTest(unittest.TestCase):
+    def test_phone_shapes_from_the_review(self):
+        for number in ("(11) 91234 - 5678", "+55 11 - 91234 - 5678", "55-11-9123-4567", "44-20-7946-0958",
+                       "11 91234\u20115678", "11 91234\u201356 78".replace(" 78", "78"), "11 91234\u20135678",
+                       "+55 (11) 91234-5678", "11 9 1234 5678"):
+            self.assertEqual(jp.scrub(f"ligue {number} agora"), "ligue [phone] agora", number)
+
+    def test_dates_next_to_dashes_stay(self):
+        for text in ("2026-12-21", "21.12.2026", "21-12-2026", "Due 2026-12-21, then 2027-01-05."):
+            self.assertEqual(jp.scrub(text), text)
+
+    def test_bare_and_odd_scheme_links_become_the_host(self):
+        out = jp.scrub("go Bank.Example.com/reset?token=SECRET123 now, or ftp://files.example.com/a/SECRET.zip, "
+                       "or hxxps://evil.example.com/p?t=SECRET2 and www.host.example.net/x?t=SECRET3.")
+        self.assertEqual(out, "go bank.example.com now, or files.example.com, or evil.example.com and www.host.example.net.")
+        for plain in ("see example.com today", "and/or 24/7 e.g. 1.5/10", "src/main.py"):
+            self.assertEqual(jp.scrub(plain), plain)
+
+    def test_spaced_address_is_masked_whole(self):
+        for text in ("ana @ example.org", "ana\t@\texample.co.uk", "ana ＠ example.org"):
+            self.assertEqual(jp.scrub(f"write {text} please"), "write [email] please", text)
+        self.assertNotIn("ana", jp.scrub("write ana @ example.org please"))
 
 
 class StateTest(unittest.TestCase):

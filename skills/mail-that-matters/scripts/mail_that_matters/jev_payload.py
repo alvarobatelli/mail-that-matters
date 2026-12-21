@@ -23,19 +23,33 @@ _DROP_REASONS = {
     "auto": "marked as an automatic message",
 }
 
-# A line starting with `>`; then the block that starts at "On ... wrote:" or "Em ... escreveu:" (the line may be
-# wrapped once, as mail programs do) or at an "Original Message" rule, and runs to the end.
+# Quoted earlier mail. Lines starting with `>` go. The first reply header goes too, with everything after it:
+# an attribution line ("On ... wrote:", "Em ... escreveu:", "El ... escribió:", "Le ... a écrit :",
+# "Am ... schrieb ...:", "Il ... ha scritto:"; it may be wrapped over up to 3 lines), an Outlook header block
+# (From/De/Von/Da, then Sent/To/Para/... within a few lines) or an "Original Message" rule in six languages.
+# Every part is bounded (no unbounded nesting), so the work stays linear in the text.
+_ATTRIBUTION = (r"(?:On|Em|El|Le|Il|Am|Op|Den)\b(?:[^\n]{0,300}\n){0,2}[^\n]{0,300}?"
+                r"(?:\b(?:wrote|escreveu|escribi\u00f3|\u00e9crit|scritto|schreef|skrev)[ \t]*[:\uff1a]"
+                r"|\bschrieb\b[^\n]{0,150}?[:\uff1a])")
+_OUTLOOK = (r"(?:From|De|Von|Da)[ \t]*:[^\n]*\n(?:[^\n]{0,300}\n){0,3}?[ \t]*"
+            r"(?:Sent|Date|Enviad[oa]|Envoy\u00e9|Gesendet|Inviato|To|Para|\u00c0|An|A)[ \t]*:")
+_ORIGINAL = (r"-{2,}[ \t]*(?:Original[ -]Message|Mensagem original|Mensaje original|Message d['\u2019]origine"
+             r"|Urspr\u00fcngliche Nachricht|Original-Nachricht|Messaggio originale)")
 _QUOTE_LINE = re.compile(r"^[ \t]*>[^\n]*\n?", re.MULTILINE)
-_QUOTE_BLOCK = re.compile(
-    r"^[ \t]*(?:(?:On|Em)\b[^\n]{0,300}(?:\n[^\n]{0,300})?\b(?:wrote|escreveu):"
-    r"|-{2,}[ \t]*(?:Original Message|Mensagem original)[ \t]*-{2,})",
-    re.MULTILINE | re.IGNORECASE,
-)
-_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'`]+", re.IGNORECASE)
+_QUOTE_BLOCK = re.compile(rf"^[ \t\u00a0]*(?:{_ATTRIBUTION}|{_OUTLOOK}|{_ORIGINAL})", re.MULTILINE | re.IGNORECASE)
+# Links: any `scheme://` or `www.` address, and a bare `host.tld/path`; each becomes its host.
+_URL = re.compile(r"(?:\b[a-z][a-z0-9+.\-]{1,15}://|www\.)[^\s<>\"'`]+", re.IGNORECASE)
+_BARE_LINK = re.compile(r"(?<![\w@.\-])(?P<host>(?:[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})/[^\s<>\"'`]*",
+                        re.IGNORECASE)
 _URL_TAIL = ".,;:!?)]}>'\""
-_AT_TOKEN = re.compile(r"[^\s]*[@\uff20\ufe6b][^\s]*")  # any word holding an at sign, lookalikes included
-_DATE = r"(?:\d{4}[-.]\d{2}[-.]\d{2}|\d{2}[-.]\d{2}[-.]\d{4})(?!\d)"  # tried first, so a date is kept
-_PHONE = re.compile(rf"(?<![\d+])(?:(?P<date>{_DATE})|\+?\(?\d(?:[\s().\-]{{0,2}}\d){{7,}})")
+_AT = "@\uff20\ufe6b"  # the at sign and its lookalikes
+# `ana @ example.org` (spaces around the sign), then any word holding an at sign. Both start at a word start,
+# so a long word without a sign costs one pass, not one pass per character.
+_SPACED_AT = re.compile(rf"(?<!\S)\S+[ \t]+[{_AT}][ \t]+[\w\-]+(?:\.[\w\-]+)*\.[^\W\d_]{{2,}}")
+_AT_TOKEN = re.compile(rf"(?<!\S)\S*[{_AT}]\S*")
+# A date is tried first, so it is kept. Unicode dashes count as separators of a phone number.
+_DATE = r"(?:\d{4}[-.]\d{2}[-.]\d{2}|\d{2}[-.]\d{2}[-.]\d{4})(?!\d|[-.]\d)"
+_PHONE = re.compile(rf"(?<![\d+])(?:(?P<date>{_DATE})|\+?\(?\d(?:[\s().\-\u2010-\u2015\u2212]{{0,3}}\d){{7,}})")
 
 
 def _cut_quotes(text: str) -> str:
@@ -69,7 +83,9 @@ def scrub(text: str) -> str:
     text = _cut_quotes(text[:MAX_INPUT_CHARS])
     # Links go first so a reset link keeps its domain (useful to Jev) and loses its token; the mask then hides codes.
     text = _URL.sub(_domain_of_link, text)
+    text = _BARE_LINK.sub(lambda found: found.group("host").lower(), text)
     text, _changed = secrets_mask.mask(text)
+    text = _SPACED_AT.sub("[email]", text)
     text = _AT_TOKEN.sub("[email]", text)
     return _PHONE.sub(_phone_or_date, text)
 
