@@ -1,0 +1,65 @@
+{
+  "name": "brasil",
+  "version": 1,
+  "description": "Brazil: boletos, Pix, notas fiscais, gov.br and Receita Federal, with Portuguese patterns.",
+  "category": "country",
+  "brands": [
+    {"name": "gov.br", "domains": ["gov.br"]},
+    {"name": "Receita Federal", "domains": ["gov.br"]}
+  ],
+  "rules": [
+    {
+      "id": "boleto",
+      "weight": 4,
+      "from_domains": [],
+      "subject_any": ["boleto", "boletos", "linha digitável"],
+      "body_any": []
+    },
+    {
+      "id": "pix",
+      "weight": 3,
+      "from_domains": [],
+      "subject_any": ["pix"],
+      "body_any": []
+    },
+    {
+      "id": "nota-fiscal",
+      "weight": 3,
+      "from_domains": [],
+      "subject_any": ["nota fiscal", "notas fiscais", "nfs-e", "nf-e", "nfe", "nfse", "danfe"],
+      "body_any": []
+    },
+    {
+      "id": "gov-br",
+      "weight": 4,
+      "from_domains": ["gov.br"],
+      "subject_any": [],
+      "body_any": []
+    },
+    {
+      "id": "receita-federal",
+      "weight": 5,
+      "from_domains": [],
+      "subject_any": [
+        "receita federal", "malha fina", "imposto de renda", "darf", "restituição",
+        "cpf irregular", "pendência fiscal", "pendências fiscais", "declaração de ajuste anual"
+      ],
+      "body_any": []
+    }
+  ],
+  "examples": {
+    "match": [
+      {"from": "cobranca@example.com", "subject": "Segunda via do boleto de março", "body": "", "rule": "boleto"},
+      {"from": "avisos@example.net", "subject": "Pix recebido de Maria", "body": "", "rule": "pix"},
+      {"from": "faturamento@example.org", "subject": "Sua nota fiscal eletrônica foi emitida", "body": "", "rule": "nota-fiscal"},
+      {"from": "Receita Federal <no-reply@receita.fazenda.gov.br>", "subject": "Comunicado importante", "body": "", "rule": "gov-br"},
+      {"from": "avisos@example.com", "subject": "Você caiu na malha fina", "body": "", "rule": "receita-federal"},
+      {"from": "cobranca@example.com", "subject": "Boletos em aberto", "body": "", "rule": "boleto"}
+    ],
+    "ignore": [
+      {"from": "loja@example.com", "subject": "Pixel 9 chega ao Brasil", "body": ""},
+      {"from": "news@example.org", "subject": "Newsletter da semana: cinco dicas de produtividade", "body": ""},
+      {"from": "avisos@gov.br.example.com", "subject": "Aviso", "body": ""}
+    ]
+  }
+}

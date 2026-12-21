@@ -1,0 +1,23 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=newsletter.example.com; dkim=pass header.d=newsletter.example.com; dmarc=pass header.from=newsletter.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo05; Fri, 06 Mar 2026 09:15:00 +0000
+From: Weekly Digest <news@newsletter.example.com>
+To: Demo User <demo@example.com>
+Subject: Your weekly digest: 5 articles worth reading
+Date: Fri, 06 Mar 2026 09:15:00 +0000
+Message-ID: <demo-05@mx.example.net>
+List-Id: <weekly.newsletter.example.com>
+List-Unsubscribe: <mailto:unsubscribe@newsletter.example.com>, <https://newsletter.example.com/unsubscribe/demo>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+Precedence: bulk
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+This week:
+1. A short history of the spreadsheet
+2. Ten keyboard shortcuts
+3. Why backups matter
+4. A small guide to time zones
+5. Reader mail
+
+Unsubscribe: https://newsletter.example.com/unsubscribe/demo

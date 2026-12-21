@@ -1,0 +1,22 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=energia.example.com; dkim=pass header.d=energia.example.com; dmarc=pass header.from=energia.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo02; Tue, 03 Mar 2026 09:12:00 +0000
+From: =?utf-8?q?Cobran=C3=A7a_Energia?= <cobranca@energia.example.com>
+To: Demo User <demo@example.com>
+Subject: =?utf-8?q?Seu_boleto_vence_amanh=C3=A3?=
+Date: Tue, 03 Mar 2026 09:12:00 +0000
+Message-ID: <demo-02@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Ol=C3=A1,
+
+O boleto da sua fatura de energia vence amanh=C3=A3 (04/03/2026), no valor =
+de R$ 187,45.
+
+Linha digit=C3=A1vel de exemplo:
+00000.00000 00000.000000 00000.000000 0 00000000018745
+
+Se voc=C3=AA j=C3=A1 pagou, desconsidere este aviso.
+
+Cobran=C3=A7a Energia Exemplo

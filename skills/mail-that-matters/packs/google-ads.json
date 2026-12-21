@@ -1,0 +1,70 @@
+{
+  "name": "google-ads",
+  "version": 1,
+  "description": "Google Ads account problems: declined payments, suspended accounts, disapproved ads, spend limits.",
+  "category": "ads",
+  "brands": [
+    {"name": "Google Ads", "domains": ["google.com"]}
+  ],
+  "rules": [
+    {
+      "id": "payment-declined",
+      "weight": 5,
+      "from_domains": ["google.com"],
+      "subject_any": [
+        "payment declined", "payment was declined", "payment failed", "payment problem",
+        "payment issue", "problem with your payment",
+        "pagamento recusado", "pagamento foi recusado", "pagamento não processado",
+        "problema com o pagamento", "problema de pagamento"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "account-suspended",
+      "weight": 5,
+      "from_domains": ["google.com"],
+      "subject_any": [
+        "account suspended", "account suspension", "account has been suspended",
+        "your account is suspended",
+        "conta suspensa", "suspensão da conta", "sua conta foi suspensa", "conta foi suspensa"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "ad-disapproved",
+      "weight": 4,
+      "from_domains": ["google.com"],
+      "subject_any": [
+        "ad disapproved", "ads disapproved", "ad was disapproved", "ads were disapproved",
+        "ad not approved", "ads not approved",
+        "anúncio reprovado", "anúncios reprovados", "anúncio foi reprovado", "anúncios foram reprovados"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "spend-limit",
+      "weight": 3,
+      "from_domains": ["google.com"],
+      "subject_any": [
+        "spend limit", "spending limit", "budget limit", "budget has ended", "account budget",
+        "limite de gastos", "limite de gasto", "limite de orçamento", "orçamento da conta",
+        "orçamento esgotado"
+      ],
+      "body_any": []
+    }
+  ],
+  "examples": {
+    "match": [
+      {"from": "Google Ads <ads-noreply@google.com>", "subject": "Your Google Ads payment was declined", "body": "", "rule": "payment-declined"},
+      {"from": "Google Ads <ads-noreply@google.com>", "subject": "Action needed: your account has been suspended", "body": "", "rule": "account-suspended"},
+      {"from": "ads-noreply@google.com", "subject": "Anúncio reprovado na campanha Verão", "body": "", "rule": "ad-disapproved"},
+      {"from": "ads-noreply@google.com", "subject": "Pagamento recusado para a sua conta do Google Ads", "body": "", "rule": "payment-declined"},
+      {"from": "ads-noreply@google.com", "subject": "Your account budget has ended", "body": "", "rule": "spend-limit"}
+    ],
+    "ignore": [
+      {"from": "ads-noreply@google.com", "subject": "Your monthly Google Ads performance report", "body": ""},
+      {"from": "billing@example.com", "subject": "Your payment was declined", "body": ""},
+      {"from": "news@example.org", "subject": "Ad disapproved? Seven tips for copywriters", "body": ""}
+    ]
+  }
+}

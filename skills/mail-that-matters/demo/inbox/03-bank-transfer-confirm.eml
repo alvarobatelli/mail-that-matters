@@ -1,0 +1,19 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=bank.example.com; dkim=pass header.d=bank.example.com; dmarc=pass header.from=bank.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo03; Wed, 04 Mar 2026 09:13:00 +0000
+From: Example Bank <alerts@bank.example.com>
+To: Demo User <demo@example.com>
+Subject: Transfer confirmation: 450.00 sent to Alex Morgan
+Date: Wed, 04 Mar 2026 09:13:00 +0000
+Message-ID: <demo-03@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Your transfer was completed.
+
+Amount: 450.00
+To: Alex Morgan
+Reference: DEMO-0003
+Date: 04 Mar 2026
+
+If you do not recognize this transfer, call the number on the back of your card.

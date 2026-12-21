@@ -1,0 +1,22 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org
+Received: from relay.example.org by mx.example.net with ESMTPS id demo04; Thu, 05 Mar 2026 09:14:00 +0000
+From: Sam Rivera <sam@example.org>
+To: Demo User <demo@example.com>
+Subject: Re: Saturday plans
+Date: Thu, 05 Mar 2026 09:14:00 +0000
+Message-ID: <demo-04@mx.example.net>
+In-Reply-To: <demo-thread-saturday@mx.example.net>
+References: <demo-thread-saturday@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Hi,
+
+Saturday works for me. Can we meet at 3pm instead of noon?
+I will bring the folding table.
+
+Sam
+
+> On Wed, 04 Mar 2026, Demo User wrote:
+> Are you free on Saturday?

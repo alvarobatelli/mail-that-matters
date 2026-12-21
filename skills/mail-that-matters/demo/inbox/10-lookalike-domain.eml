@@ -1,0 +1,17 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=g00gle.com; dkim=pass header.d=g00gle.com; dmarc=pass header.from=g00gle.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo10; Wed, 11 Mar 2026 09:20:00 +0000
+From: Google Ads Billing <billing@g00gle.com>
+To: Demo User <demo@example.com>
+Subject: Your invoice is overdue
+Date: Wed, 11 Mar 2026 09:20:00 +0000
+Message-ID: <demo-10@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Hello,
+
+Your Google Ads invoice is overdue. Pay it today to avoid a suspension:
+https://pay.g00gle.com/invoice
+
+Google Ads Billing

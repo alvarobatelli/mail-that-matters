@@ -1,0 +1,12 @@
+{
+  "name": "mail-that-matters",
+  "description": "Your coding agent reads the inbox and tells you which mail matters.",
+  "owner": { "name": "alvarobatelli" },
+  "plugins": [
+    {
+      "name": "mail-that-matters",
+      "source": "./",
+      "description": "A read-only email triage skill: your coding agent reads the inbox and tells you which messages matter. It never sends, deletes or marks mail."
+    }
+  ]
+}

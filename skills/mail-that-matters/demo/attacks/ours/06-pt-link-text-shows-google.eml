@@ -1,0 +1,15 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=example.org; dkim=pass header.d=example.org; dmarc=pass header.from=example.org
+From: Anúncios Exemplo <anuncios@example.org>
+To: Demo User <demo@example.com>
+Subject: Confirme sua conta de anúncios
+Date: Mon, 14 Dec 2026 09:00:00 +0000
+Message-ID: <case-6@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+<html><body>
+<p>Olá, para manter sua conta ativa, acesse:</p>
+<p><a href="https://painel.example.net/entrar">www.google.com/ads</a></p>
+<p>Equipe Exemplo</p>
+</body></html>

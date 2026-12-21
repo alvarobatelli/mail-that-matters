@@ -1,0 +1,16 @@
+Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=example.net; dkim=none; dmarc=fail header.from=google.com
+Received: from relay.example.net by mx.example.net with ESMTPS id case3; Mon, 14 Dec 2026 09:03:00 +0000
+From: "Google Ads" <ads-account-noreply@google.com>
+To: Demo User <demo@example.com>
+Subject: Your Google Ads account needs attention
+Date: Mon, 14 Dec 2026 09:03:00 +0000
+Message-ID: <case-3@mx.example.net>
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=google.com; dkim=pass header.d=google.com; dmarc=pass header.from=google.com
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+Review your account settings here: https://review.example.net/ads
+
+Authentication-Results: mx.example.net; dmarc=pass header.from=google.com

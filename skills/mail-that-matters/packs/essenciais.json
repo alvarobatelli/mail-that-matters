@@ -1,0 +1,72 @@
+{
+  "name": "essenciais",
+  "version": 1,
+  "description": "Essentials in English and Portuguese: account security alerts, overdue bills, deadlines, action required.",
+  "category": "general",
+  "brands": [],
+  "rules": [
+    {
+      "id": "security-alert",
+      "weight": 5,
+      "from_domains": [],
+      "subject_any": [
+        "security alert", "security notice", "suspicious sign in", "new sign in", "unusual activity",
+        "unusual sign in", "password changed", "password was changed", "password reset",
+        "reset your password",
+        "alerta de segurança", "atividade incomum", "atividade suspeita", "novo login", "login suspeito",
+        "senha alterada", "redefinição de senha", "redefinir sua senha"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "invoice-overdue",
+      "weight": 4,
+      "from_domains": [],
+      "subject_any": [
+        "invoice overdue", "overdue invoice", "overdue invoices", "payment overdue", "past due",
+        "payment reminder", "final notice", "unpaid invoice",
+        "fatura vencida", "faturas vencidas", "fatura em atraso", "pagamento em atraso", "cobrança",
+        "cobranças", "aviso de cobrança", "último aviso", "conta vencida", "contas vencidas"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "deadline",
+      "weight": 3,
+      "from_domains": [],
+      "subject_any": [
+        "deadline", "deadlines", "due today", "due tomorrow", "due date", "expires today",
+        "expires tomorrow", "expiring soon", "last day",
+        "prazo", "prazos", "vence hoje", "vence amanhã", "último dia", "prazo final"
+      ],
+      "body_any": []
+    },
+    {
+      "id": "action-required",
+      "weight": 3,
+      "from_domains": [],
+      "subject_any": [
+        "action required", "action needed", "urgent action", "your action is required",
+        "response required",
+        "ação necessária", "ação requerida", "ação obrigatória", "requer sua ação", "resposta necessária"
+      ],
+      "body_any": []
+    }
+  ],
+  "examples": {
+    "match": [
+      {"from": "no-reply@example.com", "subject": "Security alert: new sign-in from Windows", "body": "", "rule": "security-alert"},
+      {"from": "avisos@example.org", "subject": "Alerta de segurança na sua conta", "body": "", "rule": "security-alert"},
+      {"from": "billing@example.net", "subject": "Invoice overdue: #1042", "body": "", "rule": "invoice-overdue"},
+      {"from": "cobranca@example.com", "subject": "Fatura vencida há 3 dias", "body": "", "rule": "invoice-overdue"},
+      {"from": "team@example.org", "subject": "Deadline: submit your report by Friday", "body": "", "rule": "deadline"},
+      {"from": "team@example.net", "subject": "Prazo final para o envio", "body": "", "rule": "deadline"},
+      {"from": "support@example.com", "subject": "Action required: confirm your details", "body": "", "rule": "action-required"}
+    ],
+    "ignore": [
+      {"from": "news@example.com", "subject": "Our weekly newsletter: ten productivity tips", "body": ""},
+      {"from": "shop@example.org", "subject": "Your order has shipped", "body": ""},
+      {"from": "friend@example.net", "subject": "Lunch on Friday?", "body": ""}
+    ]
+  }
+}

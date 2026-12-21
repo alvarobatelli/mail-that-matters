@@ -1,0 +1,8 @@
+{
+  "name": "mail-that-matters",
+  "description": "A read-only email triage skill: your coding agent reads the inbox and tells you which messages matter. It never sends, deletes or marks mail.",
+  "version": "1.0.0",
+  "author": { "name": "alvarobatelli" },
+  "license": "MIT",
+  "keywords": ["email", "inbox", "triage", "assistant", "imap"]
+}

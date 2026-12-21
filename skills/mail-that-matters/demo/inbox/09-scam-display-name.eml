@@ -1,0 +1,18 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=gmail.com; dkim=pass header.d=gmail.com; dmarc=pass header.from=gmail.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo09; Tue, 10 Mar 2026 09:19:00 +0000
+From: "Google Ads" <ads.billing.team@gmail.com>
+To: Demo User <demo@example.com>
+Subject: Final notice: your ads account will be suspended
+Date: Tue, 10 Mar 2026 09:19:00 +0000
+Message-ID: <demo-09@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Dear advertiser,
+
+Your Google Ads account has an unpaid balance and will be suspended today.
+Confirm your billing details now to keep your campaigns running:
+https://billing.example.net/confirm
+
+Google Ads Billing Team

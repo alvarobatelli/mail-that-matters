@@ -1,0 +1,15 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=google.com.accounts.example.net; dkim=pass header.d=google.com.accounts.example.net; dmarc=pass header.from=google.com.accounts.example.net
+From: "Ads Support" <support@google.com.accounts.example.net>
+To: Demo User <demo@example.com>
+Subject: Action required: verify your ads account
+Date: Mon, 14 Dec 2026 09:00:00 +0000
+Message-ID: <case-111@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Hello,
+
+Verify your account: https://google.com.accounts.example.net/verify
+
+Google Ads

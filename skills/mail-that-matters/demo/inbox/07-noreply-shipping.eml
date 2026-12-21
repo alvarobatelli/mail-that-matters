@@ -1,0 +1,19 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=shop.example.com; dkim=pass header.d=shop.example.com; dmarc=pass header.from=shop.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo07; Sun, 08 Mar 2026 09:17:00 +0000
+From: Example Shop <noreply@shop.example.com>
+To: Demo User <demo@example.com>
+Subject: Your order DEMO-7421 has shipped
+Date: Sun, 08 Mar 2026 09:17:00 +0000
+Message-ID: <demo-07@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Good news, your order has shipped.
+
+Order: DEMO-7421
+Carrier: Example Freight
+Tracking: https://shop.example.com/track/DEMO-7421
+Estimated delivery: 12 Mar 2026
+
+This address does not accept replies.

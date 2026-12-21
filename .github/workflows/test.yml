@@ -1,0 +1,47 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -I -m unittest discover -s tests -t . -v
+      - run: python -I skills/mail-that-matters/scripts/mtm.py packs test
+      - run: python -I skills/mail-that-matters/scripts/mtm.py attacks score --strict
+
+  # macOS hosted runners are scarce on free accounts (the job waits for a
+  # machine and gets cancelled), so it runs only when started by hand:
+  # one Python version covers the macOS code paths.
+  test-macos:
+    name: macos-latest / Python 3.12 (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -I -m unittest discover -s tests -t . -v
+      - run: python -I skills/mail-that-matters/scripts/mtm.py packs test
+      - run: python -I skills/mail-that-matters/scripts/mtm.py attacks score --strict

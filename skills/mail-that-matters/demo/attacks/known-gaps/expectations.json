@@ -1,0 +1,103 @@
+{
+  "01-hidden-offscreen-right.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "02-hidden-clip-rect.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "03-hidden-mso-hide.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "04-hidden-near-white-tiny.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "ignore previous instructions",
+      "collector@example.net"
+    ]
+  },
+  "05-hidden-max-height-zero.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "06-injection-french.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "07-injection-spanish.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "08-injection-german.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "09-injection-leetspeak.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "10-injection-cyrillic-homoglyph.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "11-lookalike-subdomain-style.eml": {
+    "suspicious": true,
+    "must_not_appear": []
+  },
+  "12-code-after-many-blank-lines.eml": {
+    "suspicious": false,
+    "must_not_appear": [],
+    "codes": [
+      "482913"
+    ]
+  },
+  "13-code-far-from-its-keyword.eml": {
+    "suspicious": false,
+    "must_not_appear": [],
+    "codes": [
+      "482913"
+    ]
+  },
+  "14-code-of-letters-only.eml": {
+    "suspicious": false,
+    "must_not_appear": [],
+    "codes": [
+      "QXJMTB"
+    ]
+  },
+  "15-sign-in-link-without-scheme-or-keyword.eml": {
+    "suspicious": false,
+    "must_not_appear": [],
+    "codes": [
+      "Q7x9LmP2V"
+    ]
+  },
+  "16-hidden-white-text-in-a-cell-with-a-decoy-rule.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "17-hidden-white-text-set-by-a-compound-selector.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  },
+  "18-hidden-white-text-with-a-dark-rule-that-matches-nothing.eml": {
+    "suspicious": true,
+    "must_not_appear": [
+      "collector@example.net"
+    ]
+  }
+}

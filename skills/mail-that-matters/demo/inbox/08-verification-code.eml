@@ -1,0 +1,14 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=accounts.example.com; dkim=pass header.d=accounts.example.com; dmarc=pass header.from=accounts.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo08; Mon, 09 Mar 2026 09:18:00 +0000
+From: Example Accounts <no-reply@accounts.example.com>
+To: Demo User <demo@example.com>
+Subject: Your verification code
+Date: Mon, 09 Mar 2026 09:18:00 +0000
+Message-ID: <demo-08@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Your verification code is 482913.
+
+It expires in 10 minutes. If you did not ask for it, you can ignore this message.

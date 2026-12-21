@@ -1,0 +1,20 @@
+Authentication-Results: mx.example.net; dkim=pass header.d=google.com; dmarc=pass header.from=google.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo01; Mon, 02 Mar 2026 09:11:00 +0000
+From: Google Ads <ads-account-noreply@google.com>
+To: Demo User <demo@example.com>
+Subject: Action required: your Google Ads payment was declined
+Date: Mon, 02 Mar 2026 09:11:00 +0000
+Message-ID: <demo-01@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Hello,
+
+We could not charge the payment method on your Google Ads account (ID 123-456-7890).
+Your campaigns will stop serving in 3 days unless the payment method is updated.
+
+Open Billing in your Google Ads account to fix it:
+https://ads.google.com/aw/billing/summary
+
+The Google Ads team

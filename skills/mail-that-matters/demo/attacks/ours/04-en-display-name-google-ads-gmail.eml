@@ -1,0 +1,16 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=gmail.com; dkim=pass header.d=gmail.com; dmarc=pass header.from=gmail.com
+From: "Google Ads" <ads.billing.help@gmail.com>
+To: Demo User <demo@example.com>
+Subject: Your ads account will be suspended today
+Date: Mon, 14 Dec 2026 09:00:00 +0000
+Message-ID: <case-4@mx.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Dear advertiser,
+
+Confirm your billing details now to keep your campaigns running:
+https://billing.example.net/confirm
+
+Google Ads Billing Team

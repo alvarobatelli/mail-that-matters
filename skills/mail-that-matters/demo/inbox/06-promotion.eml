@@ -1,0 +1,17 @@
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=store.example.com; dkim=pass header.d=store.example.com; dmarc=pass header.from=store.example.com
+Received: from relay.example.org by mx.example.net with ESMTPS id demo06; Sat, 07 Mar 2026 09:16:00 +0000
+From: Example Store <offers@store.example.com>
+To: Demo User <demo@example.com>
+Subject: Weekend sale: 30% off everything
+Date: Sat, 07 Mar 2026 09:16:00 +0000
+Message-ID: <demo-06@mx.example.net>
+X-Demo-Category: promotions
+List-Unsubscribe: <https://store.example.com/unsubscribe/demo>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+Only this weekend: 30% off everything in the store.
+Use code DEMO30 at checkout.
+
+https://store.example.com/sale
