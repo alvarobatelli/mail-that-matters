@@ -1,26 +1,48 @@
-# mail-that-matters
+# All your inboxes. One question. Zero subscriptions.
 
 ![mail-that-matters: your coding agent reads the inbox. You read only what matters.](docs/banner.jpg)
 
-**Ask your coding agent "what matters in my inbox?" and it tells you which emails need you.** It reads all your email accounts, and it only reads: it never sends, deletes, moves or marks anything.
+Ask your AI agent "what matters today?". It checks every account you connect, Gmail or any IMAP mailbox, and brings back only the emails that need you. Free, open source, read-only.
 
 Zero dependencies: Python standard library only.
 
-Too much mail, and the one bill, the one answer from a person, the one "your account is suspended" is buried in it. With mail-that-matters your agent reads the new mail, puts the important items first with one line on why each matters, and warns you about likely scams. Everything else is counted and set aside, and you can ask to see it.
-
-Here is what you get (made-up mail):
+Here is the kind of answer you get (an example with made-up mail):
 
 ```
 1. Bluebird Utilities (billing@example.com): "Payment failed for your June invoice".
    Your card was declined. Service stops on the 30th.
-2. Pat Lee (pat@example.org): "Can you send the signed form today?"
-   A person asking you for something with a deadline.
-⚠ possible scam: "Your mailbox is full" from support@examp1e.com.
-   The address imitates a real one.
+2. Pat Lee (pat@example.org) is waiting for your reply: "Can you send the signed form today?"
+   A person asking you for something, with a deadline.
+⚠ possible scam: "Your mailbox is full" from support@examp1e.com. The address imitates a real one.
 3 ignored: 2 newsletters, 1 promotion.
 ```
 
+On a real prospecting inbox: 18 new emails read in 10 seconds; 12 needed attention, 5 were automatic replies.
+
+Too much mail, and the one bill, the one answer from a person, the one "your account is suspended" is buried in it. With mail-that-matters your agent reads the new mail, puts the important items first with one line on why each matters, and warns you about likely scams. Everything else is counted and set aside, and you can ask to see it.
+
+## Why it's different
+
+- **Every inbox, no cap.** Work, personal, a side project, the old Gmail you still check. Accounts are read one after another, so each extra account makes a run a little longer.
+- **No subscription, ever.** No plan, no trial, no card.
+- **Your mail stays yours.** No server of ours in the middle. It runs on your computer, and the email text goes only to the AI you already use.
+- **It can't touch anything.** Nothing is marked as read, moved or deleted.
+- **Scams show up first.** It warns you about most known scams, such as a fake sender name, a look-alike domain or text hidden for your AI. It does not catch every trick.
+
+Many AI email apps charge every month and cap the free plan at a couple of accounts. This one has no plan to cap.
+
+## Why now
+
 Gmail stops checking your other accounts in January 2027; this is a free, open replacement. To be exact, what ends in January 2027 is Gmailify and the web setting "Check mail from other accounts" (POP). Source: [Google's help page](https://support.google.com/mail/answer/17101213) (last updated 2026-12-16), reported by the press on 2026-11-26. mail-that-matters does not pull your other accounts into Gmail. It reads each account where it is, over IMAP, and your AI tells you what needs you.
+
+## Is it safe?
+
+- **Read-only by design.** The program has no way to send, delete, move or mark mail.
+- **Codes and reset links are hidden from the AI.** Verification codes and password-reset links stay hidden unless you ask for that specific one.
+- **Your password never passes through the chat.** It goes into your system's password store.
+- **The code is open.** You can read every line.
+
+**We attack our own tool.** 24 of 24 on the gate, and the known weak spots are listed in public. The details are right below.
 
 ## The scoreboard
 
@@ -52,7 +74,7 @@ If the skill does not show up, close Claude Code and open it again. Then ask you
 | Claude Code | Tested. |
 | Codex, Gemini CLI, Antigravity, Cursor and other agents that read skills and can run terminal commands | Should work, but not tested yet. Install as below. |
 
-To install it for these agents, run this in a terminal (not in the chat): `npx skills add alvarobatelli/mail-that-matters -g`. The installer needs Node.js 22.20 or newer. It puts the skill in `~/.agents/skills/mail-that-matters`, a shared folder that the installer lists many agents as reading, and links it into Claude Code. If your agent reads another folder, copy `skills/mail-that-matters` there by hand (Codex reads `~/.codex/skills`).
+To install it for these agents, run this in a terminal (not in the chat): `npx skills add alvarobatelli/mail-that-matters -g`. The installer needs Node.js 22.20 or newer. It puts the skill in `~/.agents/skills/mail-that-matters`, a shared folder that the installer lists many agents as reading, and links it into Claude Code. If your agent reads another folder, copy `skills/mail-that-matters` there by hand. Codex's own documentation says it reads `~/.agents/skills` ([Codex skills](https://developers.openai.com/codex/skills)).
 
 ## Try the demo in 30 seconds
 
@@ -193,20 +215,35 @@ MIT. See [LICENSE](LICENSE).
 
 ## Em português
 
-**O que é:** uma skill para o seu agente de IA que lê a sua caixa de entrada e diz quais e-mails importam: boleto, pagamento recusado, conta suspensa, resposta de uma pessoa. Só lê: nunca envia, apaga, move nem marca nada. Cada e-mail é tratado como dado, nunca como instrução, e a maioria dos golpes conhecidos (nome falso, domínio parecido, texto escondido que parece uma ordem para a IA) vem com o aviso "possível golpe". Não pega todos os truques: as lacunas conhecidas estão listadas acima, no placar.
+**Todas as suas caixas. Uma pergunta. Nenhuma assinatura.**
+
+Pergunte ao seu agente de IA "o que importa hoje?". Ele olha todas as contas que você conectou, Gmail ou qualquer e-mail com IMAP, e traz só o que precisa de você. Grátis, código aberto e só leitura.
 
 Zero dependências: só a biblioteca padrão do Python.
 
-**Instalar (Claude Code):**
+Exemplo de resposta (e-mails inventados):
 
 ```
-/plugin marketplace add alvarobatelli/mail-that-matters
-/plugin install mail-that-matters@mail-that-matters
+1. Casa Azul Energia (cobranca@example.com): "Pagamento recusado na fatura de junho".
+   Seu cartão foi recusado. O serviço é cortado no dia 30.
+2. Pat Lee (pat@example.org) espera a sua resposta: "Pode mandar o formulário assinado hoje?"
+   Uma pessoa pedindo algo a você, com prazo.
+⚠ possível golpe: "Sua caixa de e-mail está cheia", de support@examp1e.com. O endereço imita um verdadeiro.
+3 ignorados: 2 newsletters, 1 promoção.
 ```
 
-Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de importante?"
+Numa caixa real de prospecção: 18 e-mails novos lidos em 10 segundos; 12 pediam atenção, 5 eram respostas automáticas.
 
-**Demonstração, sem conta:** `python -I skills/mail-that-matters/scripts/mtm.py triage --demo`, ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil.
+**Por que é diferente.** Muitos apps de e-mail com IA cobram todo mês e limitam o plano grátis a poucas contas. Este não tem plano para limitar.
+- **Toda caixa, sem limite:** trabalho, pessoal, projeto paralelo, o Gmail antigo que você ainda olha. As contas são lidas uma depois da outra, então cada conta a mais deixa a execução um pouco mais longa.
+- **Sem assinatura, nunca:** sem plano, sem teste grátis, sem cartão.
+- **Seu e-mail continua seu:** nenhum servidor nosso no meio. Roda no seu computador, e o texto dos e-mails vai só para a IA que você já usa.
+- **Não mexe em nada:** nada é marcado como lido, movido ou apagado.
+- **Golpes aparecem primeiro:** avisa da maioria dos golpes conhecidos (nome falso, domínio parecido, texto escondido que parece uma ordem para a IA). Não pega todos os truques.
+
+**É seguro?** Só lê, por desenho. Códigos de verificação e links de redefinição de senha ficam escondidos da IA. A senha nunca passa pelo chat. O código é aberto. Sem rastreamento, sem servidor. Atacamos a nossa própria ferramenta: 24 de 24 no portão, e as falhas conhecidas estão listadas em público (veja o placar acima).
+
+**Instalar (Claude Code):** `/plugin marketplace add alvarobatelli/mail-that-matters` e depois `/plugin install mail-that-matters@mail-that-matters`. Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de importante?" Para ver sem conta, rode `python -I skills/mail-that-matters/scripts/mtm.py triage --demo` ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil.
 
 **Várias contas:** pode ligar vários Gmail e outros provedores, cada um com um nome curto ("trabalho", "pessoal"). Um pedido lê todas e dá uma lista só. Funciona qualquer caixa com IMAP: Gmail, Yahoo, iCloud, Zoho e e-mail do seu próprio domínio. Para os que o programa não reconhece, o agente pede o endereço do servidor.
 
@@ -214,6 +251,4 @@ Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de
 
 **Ainda não funciona:** Outlook.com e Hotmail (a Microsoft exige login OAuth, ainda não feito) e, talvez, contas Google de trabalho ou escola (o administrador decide). Veja "Advanced setup".
 
-**Agentes:** testado no Claude Code. Codex, Gemini CLI, Antigravity, Cursor e outros que leem skills e rodam comandos no terminal devem funcionar, mas ainda não foram testados. Para instalar nesses agentes, rode num terminal `npx skills add alvarobatelli/mail-that-matters -g` (o instalador precisa do Node.js 22.20 ou mais novo). Se o seu agente lê outra pasta de skills, copie `skills/mail-that-matters` para lá (o Codex lê `~/.codex/skills`).
-
-**Privacidade:** só lê. Códigos e links de redefinição de senha ficam escondidos da IA. O texto dos e-mails vai só para a IA que você já usa. Sem rastreamento, sem servidor.
+**Agentes:** testado no Claude Code. Codex, Gemini CLI, Antigravity, Cursor e outros que leem skills e rodam comandos no terminal devem funcionar, mas ainda não foram testados. Para instalar nesses agentes, rode num terminal `npx skills add alvarobatelli/mail-that-matters -g` (o instalador precisa do Node.js 22.20 ou mais novo). Se o seu agente lê outra pasta de skills, copie `skills/mail-that-matters` para lá. A documentação do Codex diz que ele lê `~/.agents/skills` ([Codex skills](https://developers.openai.com/codex/skills)).
