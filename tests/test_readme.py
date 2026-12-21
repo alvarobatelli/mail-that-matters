@@ -37,7 +37,7 @@ class ReadmeTest(unittest.TestCase):
     def test_readme_states_zero_dependencies(self):
         text = readme()
         lines = text.splitlines()
-        self.assertIn(ZERO_DEPS_EN, lines[:6])
+        self.assertIn(ZERO_DEPS_EN, lines[:8])  # title, banner, tagline, then this line
         self.assertIn(ZERO_DEPS_PT, section(text, "Em português").splitlines())
 
     def test_readme_score_matches_command(self):

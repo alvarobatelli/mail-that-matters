@@ -1,5 +1,7 @@
 # mail-that-matters
 
+![mail-that-matters: your coding agent reads the inbox. You read only what matters.](docs/banner.jpg)
+
 **Ask your coding agent "what matters in my inbox?" and it tells you which emails need you.** It reads all your email accounts, and it only reads: it never sends, deletes, moves or marks anything.
 
 Zero dependencies: Python standard library only.
