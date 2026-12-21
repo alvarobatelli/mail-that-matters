@@ -30,7 +30,8 @@ READ_NAMES = frozenset({
 _SEND_MODULES = {"smtplib"}
 _NETWORK_MODULES = {"imaplib", "socket", "ssl"}
 _NEVER_IMPORTED = ("urllib.request", "http.client")
-_CONNECTION_CLASSES = frozenset({"HTTPSConnection", "HTTPConnection"})
+_TLS_CONNECTION = "HTTPSConnection"
+_PLAIN_CONNECTION = "HTTPConnection"  # the key would travel unencrypted: never allowed
 _REQUEST_CALLS = frozenset({"request", "putrequest"})
 _TABLE = "SERVICES"  # the fixed host table of `jev_engine`
 _TABLE_READS = frozenset({"get", "values", "items"})
@@ -278,7 +279,9 @@ def _from_table(expr: ast.AST, scopes: list[dict], seen: frozenset = frozenset()
     if isinstance(expr, ast.IfExp):
         return _from_table(expr.body, scopes, seen) and _from_table(expr.orelse, scopes, seen)
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute):
-        return expr.func.attr in _TABLE_READS and _from_table(expr.func.value, scopes, seen)
+        one_key = len(expr.args) == 1 and not isinstance(expr.args[0], ast.Starred) and not expr.keywords
+        plain = one_key if expr.func.attr == "get" else not (expr.args or expr.keywords)  # no fallback value
+        return expr.func.attr in _TABLE_READS and plain and _from_table(expr.func.value, scopes, seen)
     return False
 
 
@@ -299,17 +302,79 @@ def _method_argument(node: ast.Call) -> ast.expr | None:
     return next((k.value for k in node.keywords if k.arg == "method"), None)
 
 
+def _name_of(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    return node.attr if isinstance(node, ast.Attribute) else None
+
+
 def _jev_engine_problems(tree: ast.Module) -> Iterator[tuple[int, str]]:
-    aliases = set(_CONNECTION_CLASSES)
+    aliases = {_TLS_CONNECTION}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
-            aliases |= {a.asname for a in node.names if a.asname and a.name in _CONNECTION_CLASSES}
+            aliases |= {a.asname for a in node.names if a.asname and a.name == _TLS_CONNECTION}
+            if any(a.name == _PLAIN_CONNECTION for a in node.names):
+                yield node.lineno, f"imports {_PLAIN_CONNECTION}: only TLS connections"
     called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
-    for node in ast.walk(tree):  # a class used as a value could be called later with any host
-        if isinstance(node, (ast.Name, ast.Attribute)) and id(node) not in called:
-            if getattr(node, "id", getattr(node, "attr", None)) in aliases and isinstance(node.ctx, ast.Load):
-                yield node.lineno, "uses a connection class as a value"
+    for node in ast.walk(tree):
+        if _name_of(node) == _PLAIN_CONNECTION:
+            yield node.lineno, f"uses {_PLAIN_CONNECTION}: only TLS connections"
+        elif _name_of(node) in aliases and id(node) not in called and isinstance(node.ctx, ast.Load):
+            yield node.lineno, "uses a connection class as a value"  # it could be called later with any host
+    yield from _table_problems(tree)
     yield from _scoped_calls(tree, [], aliases)
+
+
+def _binds_table(node: ast.AST) -> bool:
+    """Does this node bind or rebind the name `SERVICES` (an assignment, a parameter, an import, `global`...)?"""
+    if isinstance(node, ast.Name):
+        return node.id == _TABLE and not isinstance(node.ctx, ast.Load)
+    if isinstance(node, ast.arg):
+        return node.arg == _TABLE
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler)):
+        return node.name == _TABLE
+    if isinstance(node, ast.alias):
+        return (node.asname or node.name).split(".")[0] == _TABLE
+    return isinstance(node, (ast.Global, ast.Nonlocal)) and _TABLE in node.names
+
+
+def _is_table(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == _TABLE
+
+
+def _is_text(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
+def _table_literal_ok(value: ast.AST) -> bool:
+    """`{"name": ("host", "/path"), ...}` with text constants only."""
+    return (isinstance(value, ast.Dict) and all(k is not None and _is_text(k) for k in value.keys)
+            and all(isinstance(v, ast.Tuple) and len(v.elts) == 2 and all(map(_is_text, v.elts))
+                    for v in value.values))
+
+
+def _table_problems(tree: ast.Module) -> Iterator[tuple[int, str]]:
+    """`SERVICES` is bound once, at module level, to a literal of text pairs, and only read: by item, `.get(key)`,
+    `.values()` or `.items()`. Without this the hosts would be fixed only in name."""
+    nodes = list(ast.walk(tree))
+    uses_table = any(_is_table(n) for n in nodes) or any(
+        isinstance(n, ast.Call) and _name_of(n.func) == _TLS_CONNECTION for n in nodes)
+    if not uses_table:
+        return
+    reads = {id(n.value) for n in nodes if (isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Load))
+             or (isinstance(n, ast.Attribute) and n.attr in _TABLE_READS)}
+    for node in nodes:
+        if isinstance(node, ast.Subscript) and _is_table(node.value) and not isinstance(node.ctx, ast.Load):
+            yield node.lineno, f"changes an item of {_TABLE}"
+        elif isinstance(node, ast.Attribute) and _is_table(node.value) and node.attr not in _TABLE_READS:
+            yield node.lineno, f"calls {_TABLE}.{node.attr}"
+        elif _is_table(node) and isinstance(node.ctx, ast.Load) and id(node) not in reads:
+            yield node.lineno, f"uses {_TABLE} as a value"
+    bindings = [n for n in nodes if _binds_table(n)]
+    top = [s for s in tree.body if isinstance(s, (ast.Assign, ast.AnnAssign))
+           and any(_is_table(x) for x in (s.targets if isinstance(s, ast.Assign) else [s.target]))]
+    if len(bindings) != 1 or len(top) != 1 or not _table_literal_ok(top[0].value):
+        yield (top[0].lineno if top else 1), f"{_TABLE} must be bound once, at module level, to a literal of text pairs"
 
 
 def _scoped_calls(scope: ast.AST, outer: list[dict], aliases: set[str]) -> Iterator[tuple[int, str]]:

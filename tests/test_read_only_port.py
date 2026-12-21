@@ -272,6 +272,50 @@ class JevFixedHostsTest(unittest.TestCase):
                 with package(jev_engine=source.replace(old, new)) as folder:
                     self.assertFalse(passes(port_checks.jev_fixed_hosts(folder)))
 
+    def test_a_table_read_with_a_fallback_is_not_the_table(self):
+        for body in ('def go(n, host):\n    return http.client.HTTPSConnection(SERVICES.get(n, (host, "/"))[0])\n',
+                     'def go(n, host):\n    return http.client.HTTPSConnection(SERVICES.get(n, default=(host, "/"))[0])\n',
+                     'def go(n, host):\n    return http.client.HTTPSConnection(SERVICES.get(n, *host)[0])\n'):
+            with self.subTest(body=body):
+                self.assertFalse(passes(self.run_check(body)))
+
+    def test_a_plain_http_connection_fails_whatever_the_host(self):
+        for body in ("def go(n):\n    return http.client.HTTPConnection(SERVICES[n][0])\n",
+                     "from http.client import HTTPConnection\ndef go(n):\n    return HTTPConnection(SERVICES[n][0])\n",
+                     "from http.client import HTTPConnection as C\ndef go(n):\n    return C(SERVICES[n][0])\n",
+                     "def go():\n    return http.client.HTTPConnection\n"):
+            with self.subTest(body=body):
+                self.assertFalse(passes(self.run_check(body)))
+
+    def test_the_table_itself_cannot_be_changed(self):
+        for body in ('def go(host):\n    SERVICES = {"a": (host, "/")}\n    return http.client.HTTPSConnection(SERVICES["a"][0])\n',
+                     'SERVICES["c"] = ("three.example", "/r")\n',
+                     'SERVICES.update({"c": ("three.example", "/r")})\n',
+                     'SERVICES.setdefault("c", ("three.example", "/r"))\n',
+                     'SERVICES |= {"c": ("three.example", "/r")}\n',
+                     'SERVICES = {"c": ("three.example", "/r")}\n',
+                     'def go():\n    SERVICES["a"] = ("three.example", "/r")\n',
+                     'def go():\n    global SERVICES\n    SERVICES = {}\n',
+                     'del SERVICES["a"]\n',
+                     'def go(SERVICES, n):\n    return http.client.HTTPSConnection(SERVICES[n][0])\n',
+                     'from other import SERVICES\n',
+                     'alias = SERVICES\nalias["c"] = ("three.example", "/r")\n',
+                     'def go(n):\n    return http.client.HTTPSConnection(list(SERVICES)[0])\n'):
+            with self.subTest(body=body):
+                self.assertFalse(passes(self.run_check(body)), body)
+
+    def test_the_table_must_be_a_literal_of_text_pairs(self):
+        for table in ('SERVICES = dict(a=("one.example", "/p"))', 'SERVICES = {"a": ("one.example",)}',
+                      'SERVICES = {"a": (host, "/p")}', 'SERVICES = {"a": ["one.example", "/p"]}',
+                      'SERVICES = {**other}', 'SERVICES = {"a": ("one.example", "/p", "x")}',
+                      'SERVICES = {"a": ("one.example", 1)}', 'SERVICES = None'):
+            with self.subTest(table=table), package(jev_engine=f"import http.client\n{table}\n") as folder:
+                self.assertFalse(passes(port_checks.jev_fixed_hosts(folder)))
+
+    def test_a_connection_with_no_table_at_all_fails(self):
+        with package(jev_engine="import http.client\nhttp.client.HTTPSConnection('one.example')\n") as folder:
+            self.assertFalse(passes(port_checks.jev_fixed_hosts(folder)))
+
     def test_a_host_that_comes_from_the_table_passes(self):
         for body in ("def go(n):\n    return http.client.HTTPSConnection(SERVICES[n][0])\n",
                      "def go(n):\n    host, path = SERVICES[n]\n    return http.client.HTTPSConnection(host)\n",
