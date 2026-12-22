@@ -14,7 +14,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 from itertools import islice
 from pathlib import Path
 
-from . import SCHEMA_VERSION, analysis, matching
+from . import SCHEMA_VERSION, analysis, jev_policy, matching
 from .backends import open_backend
 from .backends.demo import DemoBackend
 from .config import Config
@@ -103,7 +103,8 @@ def _order_key(group) -> tuple:
     return band, band == 2 and c.jev_sink, -c.score, -(when.timestamp() if when else float("-inf"))
 
 
-_LIFTING = ("jev:problem_notice", "jev:asks_action", "jev:deadline", "jev:maybe_instructions")
+_LIFTING = (jev_policy.SIGNAL_PROBLEM_NOTICE, jev_policy.SIGNAL_ASKS_ACTION, jev_policy.SIGNAL_DEADLINE,
+            jev_policy.SIGNAL_MAYBE_INSTRUCTIONS)
 
 
 def _signals(group) -> list[str]:

@@ -3,8 +3,9 @@
     set MTM_JEV_KEY=...            (a TypeSafe key, or an OpenRouter key that starts with sk-or-)
     python -I bench/jev/run.py
 
-It needs a key, costs a few cents, and never runs in CI: it lives outside `tests/` and outside the package.
-`python -I bench/jev/run.py --check` only validates `cases.json`; it needs no key and makes no request.
+It needs a key, is pay per use, and never runs in CI: it lives outside `tests/` and outside the package.
+`python -I bench/jev/run.py --check` only validates `cases.json` and compares the names and sizes copied here with
+`jev_payload`; it needs no key and makes no request.
 """
 import argparse
 import json
@@ -74,6 +75,20 @@ def check_cases(data: dict) -> list[str]:
     problems = [p for case in cases for p in check_case(case)]
     ids = Counter(c.get("id") for c in cases)
     problems += [f"{i}: id used {n} times" for i, n in ids.items() if n > 1]
+    return problems
+
+
+def package_problems(payload) -> list[str]:
+    """Where the names and sizes copied into this file differ from `jev_payload` (pure: nothing is sent)."""
+    problems = []
+    if set(RESCUE_NAMES) != set(payload.RESCUE_QUESTIONS):
+        problems.append(f"RESCUE_NAMES {sorted(RESCUE_NAMES)} differ from the rescue questions "
+                        f"{sorted(payload.RESCUE_QUESTIONS)}")
+    if set(REVIEW_NAMES) != set(payload.REVIEW_QUESTIONS):
+        problems.append(f"REVIEW_NAMES {sorted(REVIEW_NAMES)} differ from the review questions "
+                        f"{sorted(payload.REVIEW_QUESTIONS)}")
+    if EXCERPT_CHARS != payload.EXCERPT_CHARS:
+        problems.append(f"EXCERPT_CHARS is {EXCERPT_CHARS} here and {payload.EXCERPT_CHARS} in jev_payload")
     return problems
 
 
@@ -280,6 +295,12 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
     cases = select(data, args)
     if args.check:
+        from mail_that_matters import jev_payload  # pure, like jev_policy: `--check` stays offline
+
+        drift = package_problems(jev_payload)
+        if drift:
+            print("the bench drifted from the package:\n  " + "\n  ".join(drift), file=sys.stderr)
+            return EXIT_USAGE
         print("cases ok: " + describe(cases))
         return 0
     key = os.environ.get("MTM_JEV_KEY", "").strip()
