@@ -262,10 +262,10 @@ MESSAGES: dict[str, dict[str, str]] = {
               "anteriores citadas",
     },
     "jev_leaves_flags": {
-        "en": "three yes or no marks worked out here: sent directly to you, a reply to you, and why a message was "
-              "set aside",
-        "pt": "três marcas de sim ou não calculadas aqui: enviado direto para você, resposta a você e o motivo "
-              "de uma mensagem ter ficado de lado",
+        "en": "a few flags worked out here: sent directly to you, a reply to you, and, for a notice that was set "
+              "aside, why it was set aside",
+        "pt": "algumas marcas calculadas aqui: enviado direto para você, resposta a você e, num aviso deixado de "
+              "lado, o motivo de ele ter ficado de lado",
     },
     "jev_never_leaves": {
         "en": "Never sent: email addresses, phone numbers, attachments, full headers, earlier emails, the account "

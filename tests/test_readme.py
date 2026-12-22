@@ -156,6 +156,32 @@ class ReadmeTest(unittest.TestCase):
         for banned in ("faster", "accurate", "accuracy", "per run costs", "per month", "cents"):
             self.assertNotIn(banned, jev)
 
+    def test_readme_says_only_the_network_module_stays_out_when_jev_is_off(self):
+        text = readme()
+        self.assertNotRegex(text, r"(?i)code is not even loaded|código dele nem é carregado")
+        jev = section(text, "Jev (optional)")
+        self.assertIn("`jev_engine`) is never imported", jev)
+        self.assertIn("ordinary local code", jev)
+        self.assertIn("a parte do Jev que usa a rede (`jev_engine`) nem é carregada", section(text, "Em português"))
+
+    def test_readme_and_changelog_call_the_fixed_hosts_check_static_and_not_a_sandbox(self):
+        text = readme()
+        technical = section(text, "For technical people")
+        for needle in ("static check", "`ast`", "not a sandbox", "determined code change could get around it"):
+            self.assertIn(needle, technical)
+        entry = CHANGELOG.read_text(encoding="utf-8").split("## 1.1.0 (unreleased)")[1].split("\n## ")[0]
+        for needle in ("static", "not a sandbox"):
+            self.assertIn(needle, entry)
+
+    def test_readme_gives_the_bench_numbers_modestly(self):
+        text = readme()
+        jev = section(text, "Jev (optional)")
+        for needle in ("48 synthetic emails we wrote and labeled ourselves", "0 false promotions", "0 false alerts",
+                       "0 of 4 emails written to trick Jev were promoted", "7 of 8 problem notices rescued",
+                       "about 920 input tokens per request"):
+            self.assertIn(needle, jev)
+        self.assertIn("48 e-mails sintéticos", section(text, "Em português"))
+
     def test_portuguese_section_mirrors_the_jev_and_privacy_text(self):
         portuguese = section(readme(), "Em português")
         for needle in ("Jev", "desligado por padrão", "mtm.py jev on", "--yes", "1.000 caracteres",

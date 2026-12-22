@@ -3,8 +3,8 @@
 A labeled bench for the optional Jev pass. It sends invented mails to the real service and measures how often the answers land on the right side of the decision lines.
 
 - Run by hand with your own key. It is outside `tests/` and outside the package, so CI never runs it and the installed skill never loads it.
-- It costs a few cents: 48 requests, one per mail, with all the questions of that group in the same request.
-- No number from this bench goes into the main README until it has been run.
+- It is pay per use: 48 requests, one per mail, with all the questions of that group in the same request.
+- The numbers in the main README come from one run of this bench on our own labeled examples.
 
 ## Run it
 

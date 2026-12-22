@@ -191,7 +191,7 @@ def register(subparsers) -> None:
     parser = _leaf(group, "off", _off, "turn Jev off at once")
     parser.add_argument("--account", metavar="NAME", help="one account (default: all of them)")
     parser.add_argument("--forget-key", action="store_true", help="also turn it off everywhere and delete the key")
-    _leaf(group, "status", _status, "which accounts have Jev on, which service, and whether a key is saved")
+    _leaf(group, "status", _status, "which accounts have Jev on, which service, and whether a key is available (saved, or set in MTM_JEV_KEY)")
     parser = _leaf(group, "key-file", _key_file, "make a private file to paste the Jev key into")
     parser.add_argument("--no-open", action="store_true", help="do not open the file in an editor")
     _leaf(group, "key-save", _key_save, "store the key from that file, then delete it")
