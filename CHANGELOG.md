@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 - 2026-12-21
 
 - Optional Jev pass, off by default and chosen per account. With Jev off the triage gives the same result plus a `jev` field that says `off`; the network module (`jev_engine`) is never imported, so nothing leaves the computer for Jev. The other Jev modules are ordinary local code and are loaded either way. `mtm.py jev on` shows a preview (what leaves the computer, where it goes, the price per million input tokens, the cap of 200 requests per run) and turns it on only with `--yes`. The key goes in through `jev key-file` and `jev key-save`, never through the chat, and `jev off --forget-key` turns Jev off everywhere and deletes it. `jev status` and `jev test` check the setup. `uninstall` deletes the key and the cache.
 - What Jev is asked: dropped `no_reply` or automatic mail from a verified sender (rescue), and kept mail that scored under 3 (review). It only raises a message to "worth a look" or adds an alert. It never hides a message, never clears a local "possible scam" and never moves anything above locally important mail. New signals: `jev:problem_notice`, `jev:asks_action`, `jev:deadline`, `jev:auto_reply`, `jev:maybe_instructions` and the reason `jev:instructions_to_ai`. A group line shows the raising and flagging Jev signals of its members.

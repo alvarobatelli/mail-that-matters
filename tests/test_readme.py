@@ -169,7 +169,7 @@ class ReadmeTest(unittest.TestCase):
         technical = section(text, "For technical people")
         for needle in ("static check", "`ast`", "not a sandbox", "determined code change could get around it"):
             self.assertIn(needle, technical)
-        entry = CHANGELOG.read_text(encoding="utf-8").split("## 1.1.0 (unreleased)")[1].split("\n## ")[0]
+        entry = CHANGELOG.read_text(encoding="utf-8").split("## 1.1.0 - 2026-12-21")[1].split("\n## ")[0]
         for needle in ("static", "not a sandbox"):
             self.assertIn(needle, entry)
 
@@ -225,15 +225,15 @@ class VersionsTest(unittest.TestCase):
         plugin = json.loads(PLUGIN.read_text(encoding="utf-8"))["version"]
         headings = re.findall(r"^## (\d+\.\d+\.\d+)(.*)$", CHANGELOG.read_text(encoding="utf-8"), re.M)
         released = next(version for version, rest in headings if "unreleased" not in rest.lower())
-        self.assertEqual(mail_that_matters.VERSION, "1.0.0")
+        self.assertEqual(mail_that_matters.VERSION, "1.1.0")
         self.assertEqual(plugin, mail_that_matters.VERSION)
         self.assertEqual(released, mail_that_matters.VERSION, "the newest released entry is the shipped version")
 
-    def test_changelog_leads_with_the_unreleased_jev_entry(self):
+    def test_changelog_leads_with_the_jev_release(self):
         changelog = CHANGELOG.read_text(encoding="utf-8")
         first = re.search(r"^## .*$", changelog, re.M).group(0)
-        self.assertEqual(first, "## 1.1.0 (unreleased)")
-        entry = changelog.split("## 1.1.0 (unreleased)")[1].split("\n## ")[0]
+        self.assertEqual(first, "## 1.1.0 - 2026-12-21")
+        entry = changelog.split("## 1.1.0 - 2026-12-21")[1].split("\n## ")[0]
         for needle in ("Jev", "off by default", "25/25", "7 structure checks", "jev_fixed_hosts", "http.client"):
             self.assertIn(needle, entry)
 
