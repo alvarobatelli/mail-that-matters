@@ -32,7 +32,7 @@ class ReadmeTest(unittest.TestCase):
     def test_readme_has_portuguese_section(self):
         portuguese = section(readme(), "Em português")
         self.assertGreater(len(portuguese.splitlines()), 8)
-        self.assertLess(len(portuguese.splitlines()), 40, "the Portuguese section stays short")
+        self.assertLess(len(portuguese.splitlines()), 44, "the Portuguese section stays short")  # 40 + the Jev paragraph
 
     def test_readme_states_zero_dependencies(self):
         text = readme()
@@ -98,15 +98,78 @@ class ReadmeTest(unittest.TestCase):
         text = readme()
         marks = [text.index(m) for m in (ZERO_DEPS_EN, "Gmail stops checking", "Attack battery:", "## Install",
                                          "## Try the demo", "## Connect your accounts", "## Packs",
-                                         "### Create your pack in 5 minutes", "## Privacy", "## A morning summary",
+                                         "### Create your pack in 5 minutes", "## Jev (optional)", "## Privacy",
+                                         "## A morning summary",
                                          "## FAQ", "## Credits", "## License", "## Em português")]
         self.assertEqual(marks, sorted(marks))
 
     def test_readme_privacy_line_and_oauth_note(self):
         text = readme()
-        self.assertIn("Email text goes only to the AI you already use. No tracking, no server", text)
+        self.assertIn("Email text goes only to the AI you already use, unless you turn on Jev (off by default). "
+                      "No tracking, no server", text)
         self.assertIn("XOAUTH2", text)
         self.assertIn("register your own app", text)
+
+    def test_readme_counts_25_checks_and_7_structure_checks(self):
+        text = readme()
+        self.assertIn("25 of 25 on the gate", text)
+        self.assertIn("plus 7 structure checks", text)
+        self.assertIn("25 de 25 no portão", text)
+        for stale in ("24 of 24", "6 structure checks", "24 de 24"):
+            self.assertNotIn(stale, text)
+
+    def test_readme_states_the_one_network_exception_in_plain_words(self):
+        text = readme()
+        stays = re.search(r"\*\*Your mail stays yours\.\*\*(.*)", text).group(1)
+        self.assertIn("Jev", stays)
+        self.assertIn("off by default", stays)
+        privacy = section(text, "Privacy")
+        for needle in ("Jev", "off by default", "sender's domain", "the subject", "up to 1,000 characters",
+                       "never addresses", "attachments"):
+            self.assertIn(needle, privacy)
+        self.assertNotRegex(privacy, r"(?i)no network|never leaves your computer")
+        self.assertIn("only to the AI you already use", privacy)
+        scoreboard = section(text, "For technical people")
+        self.assertIn("jev_fixed_hosts", scoreboard)
+        self.assertIn("api.typesafe.ai", scoreboard)
+        self.assertIn("openrouter.ai", scoreboard)
+
+    def test_readme_has_the_jev_section_in_its_place_with_the_facts(self):
+        text = readme()
+        self.assertLess(text.index("## Packs"), text.index("## Jev (optional)"))
+        self.assertLess(text.index("## Jev (optional)"), text.index("## Privacy"))
+        jev = section(text, "Jev (optional)")
+        for needle in ("off by default", "mtm.py jev on", "--yes", "mtm.py jev key-file", "mtm.py jev key-save",
+                       "Never paste the key into the chat", "mtm.py jev off --forget-key", "mtm.py jev test", "mtm.py jev status",
+                       "api.typesafe.ai", "openrouter.ai", "POST", "1,000 characters", "jev-1.16.0",
+                       "never hides", "7 days", "200 requests", "60 seconds", "partial", "key_refused",
+                       "no_key", "jev:asks_action", "jev:problem_notice", "jev:deadline", "jev:auto_reply",
+                       "jev:instructions_to_ai", "jev:maybe_instructions", "mtm.py uninstall",
+                       "no_reply", "score under 3"):
+            self.assertIn(needle, jev)
+        self.assertIn("TypeSafe", jev)
+        self.assertIn("OpenRouter", jev)
+        self.assertRegex(jev, r"(?i)not (yet )?(measured|confirmed)")
+
+    def test_readme_makes_no_claim_about_jev_speed_accuracy_or_cost_per_run(self):
+        jev = section(readme(), "Jev (optional)").lower()
+        for banned in ("faster", "accurate", "accuracy", "per run costs", "per month", "cents"):
+            self.assertNotIn(banned, jev)
+
+    def test_portuguese_section_mirrors_the_jev_and_privacy_text(self):
+        portuguese = section(readme(), "Em português")
+        for needle in ("Jev", "desligado por padrão", "mtm.py jev on", "--yes", "1.000 caracteres",
+                       "nunca endereços"):
+            self.assertIn(needle, portuguese)
+        self.assertLess(len(portuguese.splitlines()), 44)
+
+    def test_docs_use_no_dash_as_punctuation(self):
+        for path in (README, CHANGELOG, ROOT / "skills" / "mail-that-matters" / "SKILL.md"):
+            text = path.read_text(encoding="utf-8")
+            for dash in ("\u2014", "\u2013"):
+                self.assertNotIn(dash, text, f"{path.name} has a dash character")
+            prose = "\n".join(line for line in text.splitlines() if not line.startswith("## "))  # `## 1.0.0 - date`
+            self.assertNotRegex(prose, r"(?<=\w) - (?=\w)", f"{path.name} has a spaced hyphen between clauses")
 
 
 class TranscriptTest(unittest.TestCase):
@@ -134,10 +197,19 @@ class TranscriptTest(unittest.TestCase):
 class VersionsTest(unittest.TestCase):
     def test_versions_agree(self):
         plugin = json.loads(PLUGIN.read_text(encoding="utf-8"))["version"]
-        heading = re.search(r"^## (\d+\.\d+\.\d+)\b", CHANGELOG.read_text(encoding="utf-8"), re.M).group(1)
+        headings = re.findall(r"^## (\d+\.\d+\.\d+)(.*)$", CHANGELOG.read_text(encoding="utf-8"), re.M)
+        released = next(version for version, rest in headings if "unreleased" not in rest.lower())
         self.assertEqual(mail_that_matters.VERSION, "1.0.0")
         self.assertEqual(plugin, mail_that_matters.VERSION)
-        self.assertEqual(heading, mail_that_matters.VERSION)
+        self.assertEqual(released, mail_that_matters.VERSION, "the newest released entry is the shipped version")
+
+    def test_changelog_leads_with_the_unreleased_jev_entry(self):
+        changelog = CHANGELOG.read_text(encoding="utf-8")
+        first = re.search(r"^## .*$", changelog, re.M).group(0)
+        self.assertEqual(first, "## 1.1.0 (unreleased)")
+        entry = changelog.split("## 1.1.0 (unreleased)")[1].split("\n## ")[0]
+        for needle in ("Jev", "off by default", "25/25", "7 structure checks", "jev_fixed_hosts", "http.client"):
+            self.assertIn(needle, entry)
 
 
 if __name__ == "__main__":

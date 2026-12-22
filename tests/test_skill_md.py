@@ -78,7 +78,8 @@ class SkillMdTest(unittest.TestCase):
     def test_cited_flags_exist(self):
         text = read_skill()
         flags = set(re.findall(r"`[^`]*mtm\.py[^`]*?(--[a-z-]+)", text))
-        self.assertTrue({"--demo", "--show-ignored", "--again", "--reveal-codes", "--email"} <= flags, flags)
+        self.assertTrue({"--demo", "--show-ignored", "--again", "--reveal-codes", "--email", "--yes",
+                         "--forget-key", "--account"} <= flags, flags)
         known = " ".join(p.format_help() for p in _all_parsers())
         for flag in flags:
             self.assertIn(flag, known)
@@ -99,6 +100,34 @@ class SkillMdTest(unittest.TestCase):
 
     def test_password_never_in_chat(self):
         self.assertIn("Never ask for the password in the chat", read_skill())
+
+    def test_jev_journey_line_reports_only_trouble(self):
+        journey = read_skill().split("## 3.")[0]
+        line = next((l for l in journey.splitlines() if "`jev`" in l and "status" in l), None)
+        self.assertIsNotNone(line, "the main journey needs one line on the `jev` field")
+        # The code never sets `failed` (a pass where nothing was answered is `partial`), so it is not named.
+        for needle in ("`jev.status`", "`partial`", "`no_key`", "`key_refused`", "`jev.message`", "`jev.warning`"):
+            self.assertIn(needle, line)
+        self.assertRegex(line, r"(?i)say nothing|nothing about it")
+
+    def test_jev_section_turns_it_on_with_preview_and_keeps_the_key_out_of_the_chat(self):
+        text = read_skill()
+        match = re.search(r"^## 8\. Jev \(optional\)\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+        self.assertIsNotNone(match, "the Jev section is missing")
+        jev = match.group(1)
+        for needle in ("off by default", "mtm.py jev on", "mtm.py jev on --yes", "mtm.py jev key-file",
+                       "mtm.py jev key-save", "mtm.py jev test", "mtm.py jev off --forget-key",
+                       "Never ask for the key in the chat", "never hides", "never clears",
+                       "api.typesafe.ai", "openrouter.ai", "jev:problem_notice", "jev:asks_action",
+                       "jev:deadline", "jev:auto_reply", "jev:instructions_to_ai", "jev:maybe_instructions",
+                       "only after the user says yes"):
+            self.assertIn(needle, jev)
+        self.assertLess(jev.index("mtm.py jev on`"), jev.index("mtm.py jev on --yes"), "preview comes first")
+        self.assertNotRegex(jev, r"(?i)\bbench\b|faster|accura|per run costs")
+
+    def test_jev_is_never_started_by_the_assistant_on_its_own(self):
+        jev = re.search(r"^## 8\. Jev \(optional\)\n(.*?)(?=^## |\Z)", read_skill(), re.S | re.M).group(1)
+        self.assertRegex(jev, r"(?i)only when the user asks")
 
     def test_out_loud_section_keeps_mail_safe_and_warnings_first(self):
         text = read_skill()

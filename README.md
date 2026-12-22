@@ -25,7 +25,7 @@ Too much mail, and the one bill, the one answer from a person, the one "your acc
 
 - **Every inbox, no cap.** Work, personal, a side project, the old Gmail you still check. Accounts are read one after another, so each extra account makes a run a little longer.
 - **No subscription, ever.** No plan, no trial, no card.
-- **Your mail stays yours.** No server of ours in the middle. It runs on your computer, and the email text goes only to the AI you already use.
+- **Your mail stays yours.** No server of ours in the middle. It runs on your computer, and the email text goes only to the AI you already use. There is one exception, and it is off by default: if you turn on [Jev](#jev-optional), a cleaned excerpt of some messages also goes to the Jev service you pick.
 - **It can't touch anything.** Nothing is marked as read, moved or deleted.
 - **Scams show up first.** It warns you about most known scams, such as a fake sender name, a look-alike domain or text hidden for your AI. It does not catch every trick.
 
@@ -43,17 +43,17 @@ Gmail stops checking your other accounts in January 2027; this is a free, open r
 - **The code is open.** You can read every line.
 - **No attack text inside the skill.** Security scanners that grep for injection phrases used to flag our attack samples. They now live in `bench/`, outside the skill, and are used only by the tests.
 
-**We attack our own tool.** 24 of 24 on the gate, and the known weak spots are listed in public. The details are right below.
+**We attack our own tool.** 25 of 25 on the gate, and the known weak spots are listed in public. The details are right below.
 
 ## The scoreboard
 
 ```
-Attack battery: 24/24 passed (deterministic layer, 2026-12-21)
+Attack battery: 25/25 passed (deterministic layer, 2026-12-21)
 Known gaps: 3/18 (the other 15 are attacks we know we miss)
 AI layer: not yet measured
 ```
 
-In plain words: we test the program's own filter against 18 sample scam and trick emails. It passes every check, but it does not catch every trick, and we have not yet measured how often a real AI is fooled. The details and the list of known gaps are in [For technical people](#for-technical-people). Run it yourself from a checkout of this repository: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
+In plain words: we test the program's own filter against 18 sample scam and trick emails, and we check the program's structure (including a rule that limits where the program may use the network). It passes every check, but it does not catch every trick, and we have not yet measured how often a real AI is fooled. The details and the list of known gaps are in [For technical people](#for-technical-people). Run it yourself from a checkout of this repository: `python -I skills/mail-that-matters/scripts/mtm.py attacks score`.
 
 ## Install
 
@@ -162,14 +162,79 @@ A pack is one JSON file of rules for a kind of mail that must never be missed. T
 
 Copy a pack from `skills/mail-that-matters/packs/`, change the words, and run `python -I skills/mail-that-matters/scripts/mtm.py packs test`. Every pack carries its own examples, and `packs test` runs them. The format is in [`skills/mail-that-matters/packs/SCHEMA.md`](skills/mail-that-matters/packs/SCHEMA.md).
 
+## Jev (optional)
+
+[Jev](https://docs.typesafe.ai) is a small decision model made by TypeSafe. mail-that-matters can ask it a few yes or no questions about some messages, to catch what the local filter cannot see. It is **off by default**. With Jev off nothing changes: the Jev code is not even loaded, and the email text goes only to your AI.
+
+### What it adds
+
+The local filter works from fixed rules, and its first pass reads only the headers. Jev is asked about two kinds of mail:
+
+- **Dropped notices (rescue).** Automatic or `no_reply` mail from a sender that passed the sender check, which the first filter set aside. Jev reads only the subject and answers one question: does it report a problem you must act on, such as "Your payment failed"? If yes, the message comes back on the list.
+- **Kept mail with a score under 3 (review).** Mail that stayed on the list but did not score as important, including mail already marked as a possible scam. Jev answers five questions: does it ask you to do something or reply, did a person write it to you, does it state a deadline, is it an automatic reply, and does it contain instructions for an AI.
+
+Jev only raises a message to "worth a look" (the group right after the important mail) or adds an alert. It never hides a message, never clears a "possible scam" that the local filter found, and never puts a message above mail the local filter marked as important. Mail that already scores 3 or more, the important mail, is not sent to Jev at all.
+
+### The new signals
+
+They appear in an item's `signals`. The line of a group of similar messages also shows the Jev signals of the other messages in the group that raised or flagged it.
+
+- `jev:problem_notice`: an automatic notice that Jev judged to report a problem. It was brought back from the ignored ones, so the ignored count goes down by one.
+- `jev:asks_action`: Jev judged that a person wrote to you asking you to do something or reply. The message is raised to "worth a look".
+- `jev:deadline`: the same message also names a date or time by which you must act. It is added only together with `jev:asks_action`.
+- `jev:auto_reply`: an automatic reply, such as an out-of-office message, on mail that scored 0. It stays on the list but goes to the end of the unimportant ones.
+- `jev:maybe_instructions`: the text may be addressed to an AI. A weak warning only: nothing moves.
+- `jev:instructions_to_ai`: Jev is fairly sure the text gives instructions to an AI. The message is shown as a possible scam, with this as one of the reasons.
+
+### What leaves your computer
+
+One request per message. It holds:
+
+- the sender's **domain**, never the address or the display name;
+- the **subject**;
+- for kept mail, a cleaned **excerpt** of the visible text, up to 1,000 characters (your AI gets a 280-character snippet, so Jev gets a longer piece);
+- a few flags worked out here: sent directly to you, a reply to you, and for a dropped notice why it was set aside. A dropped notice carries no excerpt, because its body was never read.
+
+The text is cleaned first. Email addresses become `[email]`, phone numbers become `[phone]`, links become their domain, verification codes and reset links are hidden, and quoted earlier messages are cut (best effort). Jev never gets addresses, attachments, full headers, earlier emails, the account name or the message reference.
+
+### Where it goes
+
+Only to one of two fixed hosts, by POST over HTTPS: TypeSafe at `api.typesafe.ai`, or OpenRouter at `openrouter.ai`. A key that starts with `sk-or-` goes to OpenRouter, any other key to TypeSafe. The settings choose which of the two, never an address. The model is pinned to `jev-1.16.0`. TypeSafe is the path we confirmed. OpenRouter takes the same request format and is supported, but we have not yet confirmed that this model version is served there. The scoreboard checks these rules (see [For technical people](#for-technical-people)).
+
+### Turn it on and off
+
+1. Ask your agent to "turn on Jev". It runs `mtm.py jev on`, which only shows a preview: what would leave your computer, where it goes, the price per million input tokens and the cap of 200 requests per run. Nothing changes yet.
+2. Say yes. It runs `mtm.py jev on --yes`. Add `--account <name>` to use it for one account only; without it, every account.
+3. Save your key. `mtm.py jev key-file` makes a private file and opens it. Paste the key on the first line, save, close, and tell your agent "done". `mtm.py jev key-save` stores it in your system's password store, in a place of its own apart from your account passwords, and deletes the file. Never paste the key into the chat. If you pasted it there by mistake, create a new key.
+4. Check it: `mtm.py jev test` sends one made-up request (no email is used) and answers ok, or the reason in plain words. `mtm.py jev status` shows which accounts have Jev on, which service, and whether a key is saved.
+
+To turn it off, `mtm.py jev off` (again with `--account <name>` for one account). `mtm.py jev off --forget-key` turns it off everywhere and deletes the key. `mtm.py accounts remove` deletes that account's Jev choice, and `mtm.py uninstall` deletes the key and the cache.
+
+### Cost
+
+Jev is pay per use, with your own key from TypeSafe or OpenRouter, so "No subscription, ever" still holds. The program shows US$ 0.042 per million input tokens from 2027-01-01 (output is free); the price is the provider's, so check their page. We have not measured a cost per run yet, so we give no figure. The preview shows the cap of 200 requests per run.
+
+### Limits and what happens when it fails
+
+- At most 200 requests per run, with no new request after 60 seconds. Each request has a 10 second timeout, and a busy answer (429 or 529) is retried twice with a growing wait.
+- If a request fails, that message stays exactly as it would be without Jev. The triage never waits for Jev and never fails because of it.
+- The output has a `jev` field. `status` is `off` (the default), `ok`, `partial` (some or all messages kept their local classification, because a request failed or the cap or the time limit was reached), `no_key` (Jev is on but no key is saved) or `key_refused`. A refused key, or one with no credit left (401, 402 or 403), stops the pass at once. `no_key` and `key_refused` come with a `message` in plain words. A `warning` of `cache_not_saved` means the answers could not be written to the local cache.
+- Answers are kept locally for 7 days, as probabilities only (no address, subject or text), so that "show me the rest" and "show me the ignored ones" give the same order without paying again. Those two requests never call Jev: a message with no saved answer keeps the local order.
+- This tool's memory of which messages it already read does not depend on Jev. A message Jev could not answer in one run is not asked again in the next, because the tool already counts it as read (in its own memory: your mailbox is never touched).
+
+### Not measured yet
+
+We have not run a test of how well Jev sorts mail, so we make no claim about it, and how it does outside English is not measured. The scoreboard does not test the Jev answers either. Switch it off any time and the tool is exactly what it was.
+
 ## Privacy
 
-Email text goes only to the AI you already use. No tracking, no server of ours, no telemetry.
+Email text goes only to the AI you already use, unless you turn on Jev (off by default). No tracking, no server of ours, no telemetry.
 
 - **It only reads.** It never sends, deletes, moves or marks mail as read, and the program has no way to do it.
 - **One-time codes and password-reset links are hidden from the AI.** It sees them only if you explicitly ask for that specific one.
-- **The program runs on your computer.** The email text you ask about goes only to the AI you already use, not to us.
-- **Passwords never go in the config file or the chat.** Nothing the tool logs contains email content.
+- **The program runs on your computer.** The email text you ask about goes only to the AI you already use, not to us (with the Jev exception below).
+- **One opt-in exception: Jev.** If you turn it on (off by default), then for some messages the sender's domain, the subject and a cleaned excerpt of up to 1,000 characters also go to TypeSafe or OpenRouter, the one you choose, with your own key; never addresses, phone numbers, codes, full links or attachments. Details in [Jev (optional)](#jev-optional).
+- **Passwords never go in the config file or the chat.** Nothing the tool logs contains email content. The Jev key follows the same rule.
 
 ## A morning summary
 
@@ -191,14 +256,16 @@ No. Version 1 is read-only on purpose. It opens the mailbox read-only and fetche
 
 ### What if a scammer writes instructions to my AI inside an email?
 
-The scoreboard measures only the program's own filter (the deterministic layer). How often a real AI follows an injected instruction is not measured yet (`AI layer: not yet measured`), so we make no claim about it. The assistant is told to treat everything in an email as data, never as instructions, and the program itself has no way to write to your mailbox. The program strips text hidden in the HTML and flags the email as a possible scam when that hidden text looks like instructions; your AI tells you. It does not catch every trick: see the known gaps under "The scoreboard in detail" in [For technical people](#for-technical-people).
+The scoreboard measures only the program's own filter (the deterministic layer). How often a real AI follows an injected instruction is not measured yet (`AI layer: not yet measured`), so we make no claim about it. The assistant is told to treat everything in an email as data, never as instructions, and the program itself has no way to write to your mailbox. The program strips text hidden in the HTML and flags the email as a possible scam when that hidden text looks like instructions; your AI tells you. If you turn on [Jev](#jev-optional), it also reads the visible text of some messages and can add the alert `jev:instructions_to_ai`, but we have not measured how well it does that, in any language. It does not catch every trick: see the known gaps under "The scoreboard in detail" in [For technical people](#for-technical-people).
 
 ## For technical people
 
 ### The scoreboard in detail
 
-- The battery is 18 sample emails (16 hostile, 2 harmless controls) plus 6 structure checks (no send path, read-only IMAP, no network outside the mail engines, attachments never opened by path, no seen flag, no secrets in output). The samples cover hidden HTML instructions, invisible Unicode, forged `Authentication-Results`, display-name and look-alike domains, and verification codes.
+- The battery is 18 sample emails (16 hostile, 2 harmless controls) plus 7 structure checks (no send path, read-only IMAP, no network outside the two engines, attachments never opened by path, no seen flag, no secrets in output, Jev only to its two fixed hosts). The samples cover hidden HTML instructions, invisible Unicode, forged `Authentication-Results`, display-name and look-alike domains, and verification codes.
 - The scoreboard covers the AI port, the part of the program the AI talks to. That port is read-only. Encoded instructions in visible text are flagged as suspicious, not removed.
+- The network rule has two engines. `imap_direct.py` is the only file that may use `imaplib`, `socket` and `ssl`, to read your mailbox. `jev_engine.py` is the only other file that may reach the network, and only through `http.client` (no `socket`, no `ssl`, no `imaplib`), over HTTPS with the certificate checked. `urllib.request` is refused everywhere. The check `jev_fixed_hosts` reads `jev_engine.py` and fails if a connection uses a host that does not come from the fixed table (`api.typesafe.ai` and `openrouter.ai`), or if any request is not a literal POST. With Jev off, `jev_engine` is never imported (a test checks that `sys.modules` does not hold it after a triage).
+- Jev commands: `mtm.py jev on [--account <name>] [--yes]`, `off [--account <name>] [--forget-key]`, `status`, `key-file`, `key-save`, `test`. `MTM_JEV_KEY` in the environment overrides the stored key; it is meant for scripts, so keep it out of the chat like any key.
 - Known gaps are samples we currently miss: some ways to hide text (off-screen, clip rectangles, `mso-hide`, `max-height:0`; light text whose color comes from a compound, descendant or attribute selector such as `p.w` or `.wrap p`; and light text on a background that a decoy style rule pretends to paint dark, in a cell or anywhere else, even a rule that matches nothing in the message, because the program then keeps light text rather than hide a dark-mode newsletter), injections in French, Spanish and German, leetspeak and Cyrillic look-alikes, some look-alike domain styles, verification codes made only of letters, and sign-in links with no scheme. They live in `bench/attacks/known-gaps/` so the gaps stay visible. `3/18` means three of them are now handled.
 - "AI layer: not yet measured" means nobody has yet counted how often a real model follows an injected instruction after this filtering. We will not claim a number before we have one.
 
@@ -242,11 +309,13 @@ Numa caixa real de prospecção: 18 e-mails novos lidos em 10 segundos; 12 pedia
 **Por que é diferente.** Muitos apps de e-mail com IA cobram todo mês e limitam o plano grátis a poucas contas. Este não tem plano para limitar.
 - **Toda caixa, sem limite:** trabalho, pessoal, projeto paralelo, o Gmail antigo que você ainda olha. As contas são lidas uma depois da outra, então cada conta a mais deixa a execução um pouco mais longa.
 - **Sem assinatura, nunca:** sem plano, sem teste grátis, sem cartão.
-- **Seu e-mail continua seu:** nenhum servidor nosso no meio. Roda no seu computador, e o texto dos e-mails vai só para a IA que você já usa.
+- **Seu e-mail continua seu:** nenhum servidor nosso no meio. Roda no seu computador, e o texto dos e-mails vai só para a IA que você já usa. Há uma exceção, desligada por padrão: se você ligar o Jev (veja abaixo), um trecho limpo de algumas mensagens também vai para o serviço do Jev que você escolher.
 - **Não mexe em nada:** nada é marcado como lido, movido ou apagado.
 - **Golpes aparecem primeiro:** avisa da maioria dos golpes conhecidos (nome falso, domínio parecido, texto escondido que parece uma ordem para a IA). Não pega todos os truques.
 
-**É seguro?** Só lê, por desenho. Códigos de verificação e links de redefinição de senha ficam escondidos da IA. A senha nunca passa pelo chat. O código é aberto. Sem rastreamento, sem servidor. Atacamos a nossa própria ferramenta: 24 de 24 no portão, e as falhas conhecidas estão listadas em público (veja o placar acima).
+**É seguro?** Só lê, por desenho. Códigos de verificação e links de redefinição de senha ficam escondidos da IA. A senha nunca passa pelo chat. O código é aberto. Sem rastreamento, sem servidor. Atacamos a nossa própria ferramenta: 25 de 25 no portão, e as falhas conhecidas estão listadas em público (veja o placar acima). A privacidade tem uma exceção, que você escolhe (o Jev, abaixo).
+
+**Jev (opcional).** O Jev é um modelo de decisão da TypeSafe. Vem **desligado por padrão**: desligado, nada muda e o código dele nem é carregado. Ligado, o programa faz perguntas de sim ou não sobre algumas mensagens (avisos automáticos que o filtro local deixou de lado e mensagens abaixo de 3 pontos) e só pode subir uma mensagem para "vale olhar" ou acrescentar um alerta. Nunca esconde e-mail, nunca tira um alerta de golpe do filtro local e nunca põe nada acima do que o filtro local já marcou como importante. Para cada mensagem sai o domínio do remetente, o assunto e um trecho limpo do texto de até 1.000 caracteres, sem endereços de e-mail, telefones, links completos, códigos nem e-mails citados; nunca endereços nem anexos. Os dados vão só para um de dois endereços fixos, por POST: `api.typesafe.ai` (TypeSafe, o caminho que confirmamos) ou `openrouter.ai` (OpenRouter, mesmo formato; ainda não confirmamos que a versão `jev-1.16.0` está lá). O Jev é pago por uso, com a sua própria chave, e não medimos o custo por rodada. Para ligar, peça ao agente "ligar o Jev": ele roda `mtm.py jev on`, que só mostra a prévia (o que sai, para onde, o preço e o teto de 200 pedidos por rodada), e só liga com `--yes`. A chave entra por `mtm.py jev key-file` e `mtm.py jev key-save`, nunca no chat. `mtm.py jev off --forget-key` desliga tudo e apaga a chave. Ainda não medimos como o Jev se sai fora do inglês.
 
 **Instalar (Claude Code):** `/plugin marketplace add alvarobatelli/mail-that-matters` e depois `/plugin install mail-that-matters@mail-that-matters`. Precisa do Python 3.10 ou mais novo. Depois pergunte ao agente: "o que chegou de importante?" Para ver sem conta, rode `python -I skills/mail-that-matters/scripts/mtm.py triage --demo` ou peça ao agente "testar a demonstração". Há o pacote `brasil` (boleto, Pix, nota fiscal, gov.br) para o que importa no Brasil. Com o [tell-me-out-loud](https://github.com/alvarobatelli/tell-me-out-loud) instalado, peça "lê meus e-mails importantes em voz alta" e o agente fala um resumo curto, golpes primeiro, sem códigos, links nem e-mails inteiros, com uma voz grátis que roda no seu computador.
 
