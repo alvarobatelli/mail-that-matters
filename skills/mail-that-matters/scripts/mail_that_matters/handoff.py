@@ -103,11 +103,15 @@ def _order_key(group) -> tuple:
     return band, band == 2 and c.jev_sink, -c.score, -(when.timestamp() if when else float("-inf"))
 
 
+_LIFTING = ("jev:problem_notice", "jev:asks_action", "jev:deadline", "jev:maybe_instructions")
+
+
 def _signals(group) -> list[str]:
-    """The lead's signals, plus the Jev signals of the other members: they say why a group was lifted."""
+    """The lead's signals, plus the Jev signals of the other members that lifted or flagged the group. Not
+    `jev:auto_reply`: it says something about one message, and the line shows the lead."""
     names = list(group.lead.signals)
     for member in group.members:
-        names += [name for name in member.signals if name.startswith("jev:") and name not in names]
+        names += [name for name in member.signals if name in _LIFTING and name not in names]
     return names
 
 

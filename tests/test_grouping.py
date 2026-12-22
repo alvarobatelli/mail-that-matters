@@ -5,6 +5,7 @@ from tests import SCRIPTS  # noqa: F401  (puts the scripts folder on sys.path)
 from tests.fakes.candidates import demo, demo_raw, inline, make, scored
 
 from mail_that_matters.grouping import Group, group
+from mail_that_matters.jev_policy import REASON_INSTRUCTIONS, SIGNAL_PROBLEM_NOTICE
 from mail_that_matters.sender_check import SenderVerdict
 
 
@@ -225,6 +226,35 @@ class HostileGroupingTest(unittest.TestCase):
         groups = group(cands)
         self.assertLess(time.perf_counter() - start, 1.0)
         self.assertEqual(sizes(groups), [1999])
+
+
+class JevFlaggedTest(unittest.TestCase):
+    """What the optional Jev pass flags or rescues never merges lines: it may change a verdict or bring back a
+    header-only notice, and neither may hide a ref or a local alert."""
+
+    def thread(self):
+        return (msg({"Message-ID": "<a@example.org>", "Subject": "Report"}, uid="1"),
+                msg({"Message-ID": "<b@example.org>", "In-Reply-To": "<a@example.org>", "Subject": "Re: Report"},
+                    uid="2"))
+
+    def test_a_thread_is_one_line_without_jev(self):
+        self.assertEqual(sizes(group(list(self.thread()))), [2])
+
+    def test_a_message_jev_marked_suspicious_stays_alone(self):
+        first, second = self.thread()
+        first.verdict = SenderVerdict("suspicious", [REASON_INSTRUCTIONS])
+        self.assertEqual(sizes(group([first, second])), [1, 1])
+
+    def test_a_rescued_notice_stays_alone(self):
+        first, second = self.thread()
+        first.signals.append(SIGNAL_PROBLEM_NOTICE)
+        self.assertEqual(sizes(group([first, second])), [1, 1])
+
+    def test_other_jev_signals_do_not_matter_to_grouping(self):
+        first, second = self.thread()
+        first.signals += ["jev:asks_action", "jev:maybe_instructions", "jev:auto_reply"]
+        first.jev_band = 1
+        self.assertEqual(sizes(group([first, second])), [2])
 
 
 class UnreadableTest(unittest.TestCase):

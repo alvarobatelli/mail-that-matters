@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from . import matching
+from . import jev_policy, matching
 from .model import Candidate
 
 MAX_IDS = 64
@@ -112,8 +112,16 @@ def _sender_key(sender: str) -> str:
     return domain
 
 
+def _jev_isolated(c: Candidate) -> bool:
+    """A message the optional Jev pass flagged as speaking to an AI, or rescued from the dropped ones, stays a line
+    of its own. Jev may change a verdict or bring a header-only notice back, and that must never merge lines (a ref
+    or a local alert would vanish) or put the notice in front of a real message as the lead."""
+    return (c.verdict is not None and jev_policy.REASON_INSTRUCTIONS in c.verdict.reasons) \
+        or jev_policy.SIGNAL_PROBLEM_NOTICE in c.signals
+
+
 def _info(c: Candidate) -> _Info:
-    if c.unreadable:  # nothing about it can be trusted, so nothing links it: it stays a line of its own
+    if c.unreadable or _jev_isolated(c):  # nothing about it can be trusted, so nothing links it: a line of its own
         return _Info(c.account, "", (), "", "", "", True, "", False, ())
     own = _message_id(c)
     key, prefixed = _subject_key(c.subject)
