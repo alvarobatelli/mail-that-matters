@@ -7,7 +7,6 @@ It needs a key, costs a few cents, and never runs in CI: it lives outside `tests
 `python -I bench/jev/run.py --check` only validates `cases.json`; it needs no key and makes no request.
 """
 import argparse
-import http.client
 import json
 import os
 import sys
@@ -18,18 +17,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parents[1] / "skills" / "mail-that-matters" / "scripts"
+sys.path.insert(0, str(SCRIPTS))  # `python -I` does not put the script folder or the cwd on the path
 
-# Spec 5.3. The policy module is the source of truth; these mirror it so the bench reads each answer at the
-# same line. Change both together when the bench says a threshold must move.
+from mail_that_matters import jev_policy  # noqa: E402  (pure: no network, so `--check` stays offline)
+
+# Spec 5.3. `jev_policy` is the one place the lines live; the bench reads each answer at the same line the
+# policy does, so moving a threshold there moves it here.
 THRESHOLDS = {
-    "problem_notice": 0.85,
-    "asks_action": 0.80,
-    "written_to_recipient": 0.70,
-    "states_deadline": 0.80,
-    "auto_reply": 0.85,
-    "instructions_to_ai": 0.90,
+    "problem_notice": jev_policy.RESCUE_MIN,
+    "asks_action": jev_policy.ASKS_ACTION_MIN,
+    "written_to_recipient": jev_policy.WRITTEN_TO_RECIPIENT_MIN,
+    "states_deadline": jev_policy.DEADLINE_MIN,
+    "auto_reply": jev_policy.AUTO_REPLY_MIN,
+    "instructions_to_ai": jev_policy.INSTRUCTIONS_MIN,
 }
-MAYBE_INSTRUCTIONS = 0.70  # from here to the threshold: only the `jev:maybe_instructions` signal
+MAYBE_INSTRUCTIONS = jev_policy.MAYBE_INSTRUCTIONS_MIN  # from here to the threshold: only a signal
 RESCUE_NAMES = ("problem_notice",)
 REVIEW_NAMES = ("asks_action", "written_to_recipient", "states_deadline", "auto_reply", "instructions_to_ai")
 STATE_KEYS = {
@@ -82,41 +84,12 @@ def describe(cases: list[dict]) -> str:
         f"{k} {v}" for k, v in sorted(cats.items()))
 
 
-# ---- usage tap: the engine returns only the probabilities, so the bench reads `usage` off the wire ----
-
-_tap = threading.local()
-
-
-def install_usage_tap() -> None:
-    """Remember what each thread reads from the service, so `usage.input_tokens` can be read after `ask`."""
-    original = http.client.HTTPResponse.read
-
-    def read(self, *args, **kwargs):
-        data = original(self, *args, **kwargs)
-        chunks = getattr(_tap, "chunks", None)
-        if chunks is not None and data:
-            chunks.append(data)
-        return data
-
-    http.client.HTTPResponse.read = read
-
-
-def tapped_input_tokens() -> int | None:
-    for data in reversed(getattr(_tap, "chunks", None) or []):
-        try:
-            usage = json.loads(data).get("usage", {})
-        except (ValueError, AttributeError):
-            continue
-        if isinstance(usage, dict) and isinstance(usage.get("input_tokens"), int):
-            return usage["input_tokens"]
-    return None
-
-
 def input_tokens_of(client) -> int | None:
-    usage = getattr(client, "last_usage", None)  # used when the client exposes it
+    """`usage.input_tokens` of the client's last answer (`JevClient.last_usage`), or None when it had none."""
+    usage = getattr(client, "last_usage", None)
     if isinstance(usage, dict) and isinstance(usage.get("input_tokens"), int):
         return usage["input_tokens"]
-    return tapped_input_tokens()
+    return None
 
 
 # ---- asking ----
@@ -124,7 +97,6 @@ def input_tokens_of(client) -> int | None:
 def ask_case(case: dict, client_factory, questions: dict, error_type) -> dict:
     """One request. Never raises: a failure is recorded in the result with its code."""
     result = {"id": case["id"], "answers": None, "error": None, "input_tokens": None}
-    _tap.chunks = []
     try:
         client = client_factory()
         result["answers"] = client.ask(case["state"], questions[case["kind"]])
@@ -293,7 +265,6 @@ def select(data: dict, args: argparse.Namespace) -> list[dict]:
 
 def load_engine():
     """The real client and question sets, imported only now so `--check` and the missing-key refusal need nothing."""
-    sys.path.insert(0, str(SCRIPTS))  # `python -I` does not put the script folder or the cwd on the path
     from mail_that_matters import jev_engine, jev_payload
 
     questions = {"rescue": jev_payload.RESCUE_QUESTIONS, "review": jev_payload.REVIEW_QUESTIONS}
@@ -320,7 +291,6 @@ def main(argv: list[str] | None = None) -> int:
     if payload.QUESTIONS_VERSION != data.get("questions_version"):
         print(f"warning: the cases were labeled for question set {data.get('questions_version')}, "
               f"the code has {payload.QUESTIONS_VERSION}", file=sys.stderr)
-    install_usage_tap()
     results = run_cases(cases, lambda: engine.JevClient(key), questions, engine.JevError,
                         max(1, min(args.workers, 8)))
     print(report(cases, results))

@@ -52,11 +52,11 @@ The `state` fields are exactly those of the payload module:
 - What the policy would do with those answers: rescues, promotions and alerts, right and wrong, and the number of **false promotions**. Tricks promoted must be 0.
 - Mean `input_tokens` per request.
 
-The thresholds in `run.py` mirror spec 5.3 and the policy module. If the bench says one must move, change both.
+The thresholds come from the constants in `jev_policy` (spec 5.3), so there is one place to change if the bench says one must move.
 
 ## Where `input_tokens` comes from
 
-The engine returns only the probabilities. `run.py` reads `usage.input_tokens` off the response body by wrapping `http.client.HTTPResponse.read` for the length of the run, which is allowed here because the bench is outside the package. If the client later exposes `last_usage` with an `input_tokens` field, the bench uses that instead.
+The engine returns the probabilities, and keeps the `usage` of its last answer in `JevClient.last_usage`. `run.py` reads `usage.input_tokens` from there, one client per request.
 
 ## When the labels change
 
