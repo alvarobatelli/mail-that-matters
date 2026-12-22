@@ -4,8 +4,9 @@ For the accounts that turned it on, two kinds of question go to Jev (`jev_engine
 when a key exists):
   rescue  an item stage 1 dropped as `no_reply` or `auto`, from a `verified` sender: is it a notice that needs
           action? Only its subject and domain go out (the body was never read).
-  review  a kept item that is neither important nor suspicious: does it ask the person to act, is it automatic,
-          does it talk to an AI? The scrubbed excerpt goes out (`jev_payload`).
+  review  a kept item that is not in band 0 (score under 3; suspicious ones included, spec 5.1): does it ask
+          the person to act, is it automatic, does it talk to an AI? The scrubbed excerpt goes out
+          (`jev_payload`). An unreadable message has no text to send and is left out.
 Answers become bands and signals through `jev_policy`, which only promotes or adds an alert. A rescued item moves
 from `folder.ignored` to `folder.kept`. The memory (`seen`) is not touched here.
 
@@ -19,6 +20,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
 from . import jev_cache, jev_key, jev_payload, jev_policy
+from .messages import error_message
 from .model import Candidate
 from .signals import IMPORTANT_THRESHOLD
 
@@ -48,10 +50,9 @@ def _rescuable(c: Candidate, reason: str) -> bool:
 
 
 def _reviewable(c: Candidate) -> bool:
-    """Kept, readable, below band 0, and not already flagged: a suspicious or unreadable item is in band 1
-    already and nothing Jev says can add to it."""
-    return (not c.unreadable and c.score < IMPORTANT_THRESHOLD
-            and (c.verdict is None or c.verdict.status != "suspicious"))
+    """Kept, readable and below band 0. A locally suspicious item is asked too (spec 5.1): the answer can only
+    add a reason or a signal to it, never clear one."""
+    return not c.unreadable and c.score < IMPORTANT_THRESHOLD
 
 
 def _jobs(on: list) -> list[_Job]:
@@ -138,7 +139,7 @@ def run(reads: list, cfg, *, reread: bool, client_factory=None, now: float | Non
     """Run the pass over `reads` (the AccountRead list of the triage) and return the `jev_policy.summary`.
     Mutates candidates and moves rescued ones to `kept`. `client_factory(key)` builds the client (a test double
     in tests); `now` is epoch seconds (the cache's clock). Status: `off` (no account has Jev on), `no_key`,
-    `key_refused`, `partial` (an item failed, a cap or the time limit was reached, or a cache-only run missed
+    `key_refused` (the last two add a one-sentence `message` for the person), `partial` (an item failed, a cap or the time limit was reached, or a cache-only run missed
     an answer) or `ok`."""
     on = [(read, cfg.accounts[read.name]) for read in reads
           if read.name in cfg.accounts and cfg.accounts[read.name].jev and not read.error]
@@ -149,7 +150,7 @@ def run(reads: list, cfg, *, reread: bool, client_factory=None, now: float | Non
     except Exception:  # a secret store that cannot be read is no key
         key = None
     if key is None:
-        return jev_policy.summary("no_key")
+        return {**jev_policy.summary("no_key"), "message": error_message("jev_no_key")}
     from . import jev_engine  # the only place the engine loads: never without an account on and a key
 
     clock = time.time() if now is None else now
@@ -172,5 +173,6 @@ def run(reads: list, cfg, *, reread: bool, client_factory=None, now: float | Non
         cache.save()
     answered = [job for job in jobs if job.answers is not None]
     rescued, promoted = _apply(answered)
-    return jev_policy.summary(_outcome(jobs, refused), sum(job.asked for job in jobs), len(answered),
-                              rescued, promoted)
+    status = _outcome(jobs, refused)
+    result = jev_policy.summary(status, sum(job.asked for job in jobs), len(answered), rescued, promoted)
+    return {**result, "message": error_message("jev_key_refused")} if refused else result

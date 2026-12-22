@@ -14,10 +14,11 @@ from unittest import mock
 from tests import SCRIPTS
 from tests.fakes.engines import ME, FakeBackend
 
-from mail_that_matters import handoff, jev_cache, jev_key, jev_pass, triage
+from mail_that_matters import handoff, jev_cache, jev_key, jev_pass, prefs, triage
 from mail_that_matters.backends.demo import DEMO_AUTHSERV_ID, DEMO_ROOT, DemoBackend
 from mail_that_matters.config import Account, Config
 from mail_that_matters.jev_engine import JevError
+from mail_that_matters.messages import error_message, t
 from mail_that_matters.paths import state_dir
 
 TODAY = date(2026, 3, 6)
@@ -134,14 +135,16 @@ class OffTest(JevCase):
 
 
 class EligibilityTest(JevCase):
-    def test_the_demo_asks_about_two_dropped_notices_and_one_kept_message(self):
+    ASKED = ["Transfer confirmation: 450.00 sent to Alex Morgan", "Verify your Google Ads account",
+             "Your invoice is overdue", "Your order DEMO-7421 has shipped", "Your verification code"]
+
+    def test_the_demo_asks_about_two_dropped_notices_and_three_low_score_kept_messages(self):
         client = FakeClient()
         out = self.triage(self.demo(), client)
-        self.assertEqual(client.subjects(), sorted(["Your order DEMO-7421 has shipped", "Your verification code",
-                                                    "Transfer confirmation: 450.00 sent to Alex Morgan"]))
+        self.assertEqual(client.subjects(), sorted(self.ASKED))
         kinds = {state["subject"]: "rescue" if "dropped_because" in state else "review" for state, _ in client.calls}
-        self.assertEqual(sorted(kinds.values()), ["rescue", "rescue", "review"])
-        self.assertEqual(out["jev"], {"status": "ok", "asked": 3, "answered": 3, "rescued": 0, "promoted": 0})
+        self.assertEqual(sorted(kinds.values()), ["rescue", "rescue", "review", "review", "review"])
+        self.assertEqual(out["jev"], {"status": "ok", "asked": 5, "answered": 5, "rescued": 0, "promoted": 0})
 
     def test_only_no_reply_and_auto_from_verified_senders_are_rescued(self):
         backend = FakeBackend({"INBOX": {
@@ -161,14 +164,34 @@ class EligibilityTest(JevCase):
         self.assertEqual(reasons, {"Payment failed": "sent from a no-reply address",
                                    "Card expired": "marked as an automatic message"})
 
-    def test_suspicious_unreadable_and_important_items_are_not_asked(self):
+    def test_band_0_and_the_other_drop_reasons_are_not_asked(self):
         client = FakeClient()
         self.triage(self.demo(), client)
         asked = set(client.subjects())
-        for subject in ("Verify your Google Ads account", "Your invoice is ready", "Your invoice is overdue",
-                        "Final notice: your ads account will be suspended", "Re: Saturday plans"):
-            self.assertNotIn(subject, asked)  # suspicious ones and the ones already in band 0
+        for subject in ("Your invoice is ready", "Final notice: your ads account will be suspended",
+                        "Re: Saturday plans", "Seu boleto vence amanhã"):
+            self.assertNotIn(subject, asked)  # a score of 3 or more is band 0, suspicious or not
         self.assertFalse({"Weekend sale: 30% off everything", "Your weekly digest: 5 articles worth reading"} & asked)
+
+    def test_social_and_preference_drops_are_not_asked(self):
+        prefs.add_rule('ignore subject:"weekly summary"')
+        backend = FakeBackend({"INBOX": {
+            "1": mail("New follower", local="noreply"),
+            "2": mail("Weekly summary", local="digest"),
+            "3": mail("Payment failed", local="noreply"),
+        }}, categories={"social": {"1"}})
+        client = FakeClient()
+        out = self.triage(backend, client)
+        self.assertEqual(out["ignored_summary"], {"social": 1, "preference": 1, "no_reply": 1})
+        self.assertEqual(client.subjects(), ["Payment failed"])  # social wins over no_reply; the person's rule wins
+
+    def test_a_suspicious_low_score_message_is_asked_and_stays_suspicious(self):
+        loud = FakeClient(lambda state, questions: {name: 1.0 for name in questions})
+        out = self.triage(self.demo(), loud)
+        item = next(i for i in out["items"] if i["subject"] == "Verify your Google Ads account")
+        self.assertEqual(item["sender"]["status"], "suspicious")
+        self.assertIn("jev:instructions_to_ai", item["sender"]["reasons"])
+        self.assertTrue(len(item["sender"]["reasons"]) > 1)  # the local reasons are still there
 
 
 class EffectTest(JevCase):
@@ -186,7 +209,7 @@ class EffectTest(JevCase):
         self.assertNotIn("work:INBOX:7", self.refs(before))
         item = next(i for i in out["items"] if i["ref"] == "work:INBOX:7")
         self.assertEqual((item["score"], item["signals"]), (0, ["jev:problem_notice"]))
-        self.assertEqual(out["jev"], {"status": "ok", "asked": 3, "answered": 3, "rescued": 1, "promoted": 0})
+        self.assertEqual(out["jev"], {"status": "ok", "asked": 5, "answered": 5, "rescued": 1, "promoted": 0})
         listed = self.triage(self.demo(), FakeClient(on_subject(**{self.SHIPPED: {"problem_notice": 0.95}})),
                              include_ignored=True, commit=False)
         self.assertNotIn("work:INBOX:7", [entry["ref"] for entry in listed["ignored"]])
@@ -243,7 +266,8 @@ class StatusTest(JevCase):
         client = FakeClient()
         with mock.patch.object(jev_key, "load_key", return_value=None):
             out = self.triage(self.demo(), client)
-        self.assertEqual(out["jev"], {"status": "no_key", "asked": 0, "answered": 0, "rescued": 0, "promoted": 0})
+        self.assertEqual(out["jev"], {"status": "no_key", "asked": 0, "answered": 0, "rescued": 0, "promoted": 0,
+                                      "message": error_message("jev_no_key")})
         self.assertEqual(client.calls, [])
         off = self.triage(self.demo(), jev=False)
         self.assertEqual({**out, "jev": None}, {**off, "jev": None})
@@ -254,6 +278,9 @@ class StatusTest(JevCase):
         client = FakeClient(refuse)
         out = self.triage(self.many(30), client)
         self.assertEqual(out["jev"]["status"], "key_refused")
+        self.assertEqual(out["jev"]["message"], error_message("jev_key_refused"))
+        for lang in ("en", "pt"):  # the sentence says the key was refused or has no credit
+            self.assertRegex(t("jev_key_refused", lang), r"(?i)cr[e\u00e9]dit")
         self.assertLessEqual(len(client.calls), jev_pass.WORKERS)  # what was already in flight, nothing more
         self.assertEqual((out["jev"]["answered"], out["jev"]["promoted"]), (0, 0))
         off = self.triage(self.many(30), jev=False)
@@ -306,13 +333,13 @@ class CacheTest(JevCase):
         one = self.triage(self.demo(), first)
         second = FakeClient()
         two = self.triage(self.demo(), second)
-        self.assertEqual((len(first.calls), second.calls), (3, []))
+        self.assertEqual((len(first.calls), second.calls), (5, []))
         self.assertEqual(one, two)  # the same list, the same order, the same summary
         text = self.cache_path().read_text(encoding="utf-8")
         for secret in ("DEMO-7421", "Alex Morgan", "shop.example.com", "demo@example.com", "verification"):
             self.assertNotIn(secret, text)
         entries = json.loads(text)["entries"]
-        self.assertEqual(len(entries), 3)
+        self.assertEqual(len(entries), 5)
         for entry in entries.values():
             self.assertEqual(set(entry), {"t", "a"})
             self.assertTrue(all(isinstance(v, float) for v in entry["a"].values()))
@@ -328,7 +355,7 @@ class CacheTest(JevCase):
     def test_again_and_show_ignored_make_no_calls(self):
         loud = FakeClient(on_subject(**{"Your order DEMO-7421 has shipped": {"problem_notice": 0.95}}))
         first = self.triage(self.demo(), loud, commit=True, limit=4)
-        self.assertEqual(len(loud.calls), 3)
+        self.assertEqual(len(loud.calls), 5)
         silent = FakeClient()
         shown = self.triage(self.demo(), silent, include_ignored=True, limit=4)
         again = self.triage(self.demo(), silent, again=True, limit=4)
@@ -355,8 +382,8 @@ class CacheTest(JevCase):
             path.write_text(text, encoding="utf-8")
             client = FakeClient()
             out = self.triage(self.demo(), client)
-            self.assertEqual((len(client.calls), out["jev"]["status"]), (3, "ok"), repr(text[:20]))
-            self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["entries"]), 3, repr(text[:20]))
+            self.assertEqual((len(client.calls), out["jev"]["status"]), (5, "ok"), repr(text[:20]))
+            self.assertEqual(len(json.loads(path.read_text(encoding="utf-8"))["entries"]), 5, repr(text[:20]))
         path.write_bytes(b"\xff\xfe\x00bad bytes")
         self.assertEqual(self.triage(self.demo(), FakeClient())["jev"]["status"], "ok")
 
@@ -369,7 +396,7 @@ class CacheTest(JevCase):
     def test_cache_entries_older_than_7_days_are_dropped(self):
         self.triage(self.demo(), FakeClient())
         path = self.cache_path()
-        for days, expected in ((6, 0), (8, 3)):
+        for days, expected in ((6, 0), (8, 5)):
             data = json.loads(path.read_text(encoding="utf-8"))
             for entry in data["entries"].values():
                 entry["t"] = time.time() - days * DAY
@@ -378,7 +405,7 @@ class CacheTest(JevCase):
             self.triage(self.demo(), client)
             self.assertEqual(len(client.calls), expected, days)
         stored = json.loads(path.read_text(encoding="utf-8"))["entries"]
-        self.assertEqual(len(stored), 3)  # the stale ones were replaced, not kept beside the new ones
+        self.assertEqual(len(stored), 5)  # the stale ones were replaced, not kept beside the new ones
 
     def test_the_model_and_the_questions_version_are_part_of_the_key(self):
         c = self.demo_candidate()
