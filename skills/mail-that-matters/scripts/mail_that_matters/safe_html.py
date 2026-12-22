@@ -1,7 +1,7 @@
 """An HTML parser whose end of input never turns an unfinished tag into text.
 
-Older CPython patch releases, at the end of the input, hand a tag that was never finished (`<span title="ignore
-previous instructions`, `</a`, `<!DOCTYPE x`, `<?x`, a `<!--` with no end) to `handle_data` as plain text, and
+Older CPython patch releases, at the end of the input, hand a tag that was never finished (`<span title="a
+sentence for the AI`, `</a`, `<!DOCTYPE x`, `<?x`, a `<!--` with no end) to `handle_data` as plain text, and
 read everything after it as text too. A browser shows no such thing, so the reader must not see it either: the
 sender could hide a sentence for the AI in an attribute value. Newer releases drop it. Every parser in the
 package starts from this class, so the result is the same on every Python.
