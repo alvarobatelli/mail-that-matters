@@ -25,12 +25,13 @@ _DROP_REASONS = {
 
 # Quoted earlier mail. Lines starting with `>` go. The first reply header goes too, with everything after it:
 # an attribution line ("On ... wrote:", "Em ... escreveu:", "El ... escribió:", "Le ... a écrit :",
-# "Am ... schrieb ...:", "Il ... ha scritto:"; it may be wrapped over up to 3 lines), an Outlook header block
+# "Am ... schrieb ...:", "Op ... schreef ...:", "Den ... skrev ...:", "Il ... ha scritto:"; it may be wrapped
+# over up to 3 lines), an Outlook header block
 # (From/De/Von/Da, then Sent/To/Para/... within a few lines) or an "Original Message" rule in six languages.
 # Every part is bounded (no unbounded nesting), so the work stays linear in the text.
 _ATTRIBUTION = (r"(?:On|Em|El|Le|Il|Am|Op|Den)\b(?:[^\n]{0,300}\n){0,2}[^\n]{0,300}?"
-                r"(?:\b(?:wrote|escreveu|escribi\u00f3|\u00e9crit|scritto|schreef|skrev)[ \t]*[:\uff1a]"
-                r"|\bschrieb\b[^\n]{0,150}?[:\uff1a])")
+                r"(?:\b(?:wrote|escreveu|escribi\u00f3|\u00e9crit|scritto)[ \t]*[:\uff1a]"
+                r"|\b(?:schrieb|schreef|skrev)\b[^\n]{0,150}?[:\uff1a])")
 _OUTLOOK = (r"(?:From|De|Von|Da)[ \t]*:[^\n]*\n(?:[^\n]{0,300}\n){0,3}?[ \t]*"
             r"(?:Sent|Date|Enviad[oa]|Envoy\u00e9|Gesendet|Inviato|To|Para|\u00c0|An|A)[ \t]*:")
 _ORIGINAL = (r"-{2,}[ \t]*(?:Original[ -]Message|Mensagem original|Mensaje original|Message d['\u2019]origine"

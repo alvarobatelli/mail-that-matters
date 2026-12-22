@@ -104,6 +104,20 @@ class QuotedMailTest(unittest.TestCase):
     def test_german(self):
         self.assertCut(f"Am Mo., 21. Dez. 2026 um 10:00 Uhr schrieb Ana <ana@example.org>:\n{self.OLD}\n")
 
+    def test_dutch(self):
+        self.assertCut(f"Op ma 21 dec 2026 om 10:00 schreef Ana <ana@example.org>:\n{self.OLD}\n")
+
+    def test_danish_and_swedish(self):
+        self.assertCut(f"Den 21. dec. 2026 kl. 10.00 skrev Ana <ana@example.org>:\n{self.OLD}\n")
+        self.assertCut(f"Den mån 21 dec 2026 kl 10:00 skrev Ana <ana@example.org>:\n{self.OLD}\n")
+
+    def test_dutch_and_danish_stay_bounded_and_do_not_eat_plain_sentences(self):
+        started = time.perf_counter()
+        jp.scrub(("Op " + "schreef " * 150 + "\n") * 60 + "Den " + "skrev " * 400)
+        self.assertLess(time.perf_counter() - started, ScrubSpeedTest.LIMIT_SECONDS)
+        text = "Op de tafel ligt het rapport.\nDen skrev jeg til dig i går."
+        self.assertEqual(jp.scrub(text), text)
+
     def test_italian(self):
         self.assertCut(f"Il giorno lun 21 dic 2026 alle ore 10:00 Ana <ana@example.org> ha scritto:\n{self.OLD}\n")
 
