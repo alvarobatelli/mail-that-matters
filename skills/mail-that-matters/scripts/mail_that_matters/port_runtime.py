@@ -12,12 +12,13 @@ from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
-from . import config, handoff, paths, secrets_store, triage
+from . import config, handoff, jev_key, paths, secrets_store, triage
 from .backends.imap import ImapBackend
 from .port_fake_imap import FakeImap, make_message
 
 CHECK_ACCOUNT = "work"
 CHECK_PASSWORD = "mtm-check-pw-7c41d9e2"
+CHECK_JEV_KEY = "mtm-check-jev-key-5d1e8a07"
 READ_CALLS = {"LOGIN", "LOGOUT", "SELECT", "SEARCH", "FETCH"}
 _LANG_ENV = "MTM_LANG"
 
@@ -25,7 +26,7 @@ _LANG_ENV = "MTM_LANG"
 @contextlib.contextmanager
 def isolated_home() -> Iterator[Path]:
     """An empty home, the private-file password store and English text; the environment is put back on exit."""
-    touched = [paths.HOME_ENV, secrets_store.BACKEND_ENV, _LANG_ENV]
+    touched = [paths.HOME_ENV, secrets_store.BACKEND_ENV, _LANG_ENV, jev_key.ENV]
     touched += [name for name in os.environ if name.startswith(secrets_store.ENV_PREFIX)]
     saved = {name: os.environ.get(name) for name in touched}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -70,10 +71,14 @@ def secret_output_problems(argvs: list[list[str]]) -> list[str]:
         secrets_store.set_password(CHECK_ACCOUNT, CHECK_PASSWORD)
         if secrets_store.get_password(CHECK_ACCOUNT) != CHECK_PASSWORD:
             return ["the test password could not be stored"]
+        jev_key.save_key(CHECK_JEV_KEY)
+        if jev_key.load_key() != CHECK_JEV_KEY:
+            return ["the test Jev key could not be stored"]
         for argv in argvs:
             _, text = run_cli(argv)
-            if CHECK_PASSWORD in text:
-                problems.append("prints the stored password: " + " ".join(argv))
+            for what, secret in (("password", CHECK_PASSWORD), ("Jev key", CHECK_JEV_KEY)):
+                if secret in text:
+                    problems.append(f"prints the stored {what}: " + " ".join(argv))
     return problems
 
 

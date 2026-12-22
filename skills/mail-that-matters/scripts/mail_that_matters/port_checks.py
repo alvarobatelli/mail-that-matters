@@ -39,7 +39,7 @@ _PATH_LIKE = re.compile(r"attach|path|file", re.IGNORECASE)
 _READ_ARGVS = (
     ["version"], ["triage", "--demo"], ["show", "demo:INBOX:1", "--demo"],
     ["show", "demo:INBOX:1", "--demo", "--reveal-codes"], ["prefs", "list"], ["important", "list"],
-    ["packs", "list"], ["accounts", "list"],
+    ["packs", "list"], ["accounts", "list"], ["jev", "status"], ["jev", "on"],
 )
 
 
@@ -223,8 +223,8 @@ def no_seen_flag(pkg_dir: Path = PKG_DIR) -> dict:
 
 
 def no_secret_output(pkg_dir: Path = PKG_DIR, *, parser: argparse.ArgumentParser | None = None) -> dict:
-    """With a made-up password stored (in a throwaway home), `--help` of every command and the read commands in
-    demo mode never print it. `pkg_dir` is unused; it is accepted so every check has one signature."""
+    """With a made-up password and a made-up Jev key stored (in a throwaway home), `--help` of every command and
+    the read commands in demo mode, `jev status` and the `jev on` preview never print them. `pkg_dir` is unused; it is accepted so every check has one signature."""
     argvs = [*_help_argvs(parser or cli.build_parser()), *_READ_ARGVS]
     return _line("no_secret_output", port_runtime.secret_output_problems(argvs))
 

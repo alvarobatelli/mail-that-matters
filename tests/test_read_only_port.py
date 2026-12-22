@@ -1,5 +1,6 @@
 import argparse
 import ast
+import os
 import tempfile
 import textwrap
 import unittest
@@ -9,7 +10,7 @@ from unittest import mock
 
 from tests import SCRIPTS  # noqa: F401  (puts the package on sys.path)
 
-from mail_that_matters import attacks, cli, imap_direct, port_checks, port_fake_imap, secrets_store
+from mail_that_matters import attacks, cli, imap_direct, jev_key, port_checks, port_fake_imap, secrets_store
 
 
 @contextmanager
@@ -535,6 +536,26 @@ class SecretOutputTest(unittest.TestCase):
         self.assertFalse(passes(result))
         self.assertIn("version", result["failures"][0])
         self.assertNotIn(port_checks.port_runtime.CHECK_PASSWORD, str(result))
+
+    def test_the_jev_commands_are_run_and_a_command_that_prints_the_stored_jev_key_fails(self):
+        self.assertIn(["jev", "status"], port_checks._READ_ARGVS)
+        self.assertIn(["jev", "on"], port_checks._READ_ARGVS)
+
+        def leak(args):
+            cli.emit({"version": jev_key.load_key()})
+            return 0
+
+        with mock.patch.object(cli, "_cmd_version", leak):
+            result = port_checks.no_secret_output()
+        self.assertFalse(passes(result))
+        self.assertIn("Jev key", result["failures"][0])
+        self.assertNotIn(port_checks.port_runtime.CHECK_JEV_KEY, str(result))
+
+    def test_the_check_ignores_a_jev_key_in_the_environment_and_puts_it_back(self):
+        with mock.patch.dict(os.environ, {jev_key.ENV: "a-real-looking-key"}):
+            result = port_checks.no_secret_output()
+            self.assertEqual(os.environ[jev_key.ENV], "a-real-looking-key")
+        self.assertTrue(passes(result), result)
 
 
 if __name__ == "__main__":
