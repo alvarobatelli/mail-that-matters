@@ -185,10 +185,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "pt": "Nenhuma chave do Jev foi guardada ainda. Rode jev key-file, cole a chave e rode jev key-save.",
     },
     "jev_key_refused": {
-        "en": "The service refused the key. Check that it is the right key and that it is still active, then run "
-              "jev key-file and jev key-save with a new one.",
-        "pt": "O serviço recusou a chave. Confira se é a chave certa e se ainda está ativa, depois rode "
-              "jev key-file e jev key-save com uma nova.",
+        "en": "The service refused the key, or the key has no credit left. Check that it is the right key, that it "
+              "is still active and that it has credit, then run jev key-file and jev key-save with a new one.",
+        "pt": "O serviço recusou a chave, ou a chave está sem crédito. Confira se é a chave certa, se ainda está "
+              "ativa e se tem crédito, depois rode jev key-file e jev key-save com uma nova.",
     },
     "jev_rate_limited": {
         "en": "The service is busy or the key reached its limit. Try again in a moment.",

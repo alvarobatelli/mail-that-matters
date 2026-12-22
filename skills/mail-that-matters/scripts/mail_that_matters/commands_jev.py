@@ -12,7 +12,8 @@ from .names import is_usable_account_name
 from .pending import PendingError
 
 # What the preview says. The payload is cut by `jev_payload.EXCERPT_CHARS` (a test compares the two when that
-# module is present). The cap of 200 requests per run belongs to `jev_pass` (a later task): compare it at merge.
+# module is present). The cap of 200 requests per run belongs to `jev_pass.MAX_REQUESTS`; this file must not
+# import it (that would load the pass), so a test in `tests/test_jev_pass.py` compares the two source texts.
 MAX_REQUESTS = 200
 EXCERPT_CHARS = 1000
 PRICE_USD_PER_MILLION_INPUT_TOKENS = 0.042

@@ -60,6 +60,10 @@ class DemoTest(TriageCase):
         self.assertEqual(self.refs(out)[:2], ["demo:INBOX:2", "demo:INBOX:1"])
         self.assertEqual((out["more"], out["account_errors"], out["warnings"], out["renumbered"]), (0, [], [], []))
 
+    def test_the_demo_never_runs_the_jev_pass(self):
+        out = self.demo(jev_client_factory=lambda key: self.fail("the demo must not call Jev"))
+        self.assertEqual(out["jev"], {"status": "off"})
+
     def test_the_demo_needs_nothing_and_remembers_nothing(self):
         first, second = self.demo(), self.demo()
         self.assertEqual(first, second)

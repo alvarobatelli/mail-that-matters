@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
-from . import analysis, grouping, handoff, seen
+from . import analysis, grouping, handoff, jev_pass, seen
 from .analysis import Settings
 from .backends import open_backend
 from .backends.demo import DemoBackend
@@ -192,7 +192,7 @@ def _select(cfg: Config, names: list[str] | None, demo: bool) -> list[Account]:
 
 
 def _assemble(reads: list[AccountRead], settings: Settings, include_ignored: bool, limit: int,
-              offset: int = 0) -> dict:
+              offset: int = 0, jev: dict | None = None) -> dict:
     cands: list[Candidate] = []
     ignored: list[tuple[Candidate, str]] = []
     errors, renumbered, warnings = [], [], list(settings.warnings)
@@ -212,13 +212,13 @@ def _assemble(reads: list[AccountRead], settings: Settings, include_ignored: boo
     reasons = Counter(reason for _, reason in ignored)
     return handoff.level1(grouping.group(cands), reasons, errors, totals, limit,
                           ignored_items=ignored if include_ignored else None, offset=offset,
-                          renumbered=renumbered, warnings=list(dict.fromkeys(warnings)))
+                          renumbered=renumbered, warnings=list(dict.fromkeys(warnings)), jev=jev)
 
 
 def run_deferred(cfg: Config, *, accounts: list[str] | None = None, demo: bool = False,
                  include_ignored: bool = False, again: bool = False, today: date | None = None,
-                 backend_factory=None, limit: int = DEFAULT_LIMIT, demo_root: Path | None = None
-                 ) -> tuple[dict, Callable[[], list[str]]]:
+                 backend_factory=None, limit: int = DEFAULT_LIMIT, demo_root: Path | None = None,
+                 jev_client_factory=None) -> tuple[dict, Callable[[], list[str]]]:
     """Triage every account (or the named ones). Returns the level 1 handoff and a `commit` that saves what
     was read and returns the names of the accounts it could not save. Call `commit` only after the handoff
     has been written out; a run that never commits reads the same mail again.
@@ -226,12 +226,17 @@ def run_deferred(cfg: Config, *, accounts: list[str] | None = None, demo: bool =
     `demo` reads the built-in sample mailbox (or `demo_root`) with no account, no password and no memory.
     `include_ignored` and `again` read the window of the last run that found something again, remember nothing
     (their `commit` does nothing) and, for `again`, show the lines that run left out. Raises ReadError
-    (`no_accounts`, `unknown_account`)."""
+    (`no_accounts`, `unknown_account`).
+
+    The optional Jev pass runs after the reads, before the grouping, for the accounts that turned it on;
+    `jev_client_factory(key)` replaces its client (tests). With `include_ignored` or `again` it reads its cache
+    only. It changes no memory: `commit` saves exactly what it would without Jev."""
     settings = analysis.load_settings(cfg, demo)
     ctx = _Context(settings, today or date.today(), demo, backend_factory or open_backend, demo_root,
                    reread=include_ignored or again)
     reads = [_read_account(acct, ctx) for acct in _select(cfg, accounts, demo)]
-    payload = _assemble(reads, settings, include_ignored, limit, limit if again else 0)
+    jev = jev_pass.run(reads, cfg, reread=ctx.reread, client_factory=jev_client_factory)
+    payload = _assemble(reads, settings, include_ignored, limit, limit if again else 0, jev)
     return payload, lambda: _commit(reads)
 
 

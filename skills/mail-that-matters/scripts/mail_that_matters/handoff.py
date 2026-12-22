@@ -87,14 +87,28 @@ def _band(c: Candidate) -> int:
     return 1 if band == 2 and c.jev_band == 1 else band
 
 
+def _group_band(group) -> int:
+    """The best (lowest) band of any member, so a message Jev promoted that is not the group's lead still lifts
+    its group. Without Jev every member of a group has the lead's band."""
+    return min(_band(member) for member in group.members)
+
+
 def _order_key(group) -> tuple:
     """Top band: important (score at or above the threshold), suspicious ones among them. Then the doubtful
     ones that need a look (suspicious or unreadable, low score, or promoted by Jev), then the rest, where the
     ones Jev found to be automatic replies come last. Within a band: score, then date."""
     c = group.lead
-    band = _band(c)
+    band = _group_band(group)
     when = _when(c)
     return band, band == 2 and c.jev_sink, -c.score, -(when.timestamp() if when else float("-inf"))
+
+
+def _signals(group) -> list[str]:
+    """The lead's signals, plus the Jev signals of the other members: they say why a group was lifted."""
+    names = list(group.lead.signals)
+    for member in group.members:
+        names += [name for name in member.signals if name.startswith("jev:") and name not in names]
+    return names
 
 
 def _item(group) -> dict:
@@ -105,7 +119,7 @@ def _item(group) -> dict:
     when = _when(c)
     return {
         "ref": c.ref, "account": c.account, "from": sender, "subject": subject,
-        "date": when.isoformat() if when else None, "score": c.score, "signals": list(c.signals),
+        "date": when.isoformat() if when else None, "score": c.score, "signals": _signals(group),
         "sender": _verdict(c), "snippet": snippet, "codes_hidden": hid_name or hid_subject or hid_snippet,
         "count": group.count, "accounts_in_group": group.accounts, "unreadable": c.unreadable,
     }
