@@ -16,9 +16,9 @@ PLUGIN = ROOT / ".claude-plugin" / "plugin.json"
 
 # The directory checks for its own snippet, so this line stays exactly as they give it.
 DIRECTORY_BADGE = (
-    "[![mail-that-matters - Listed on Claude AI Directory]"
-    "(https://www.claudeai.directory/badge/mail-that-matters)]"
-    "(https://www.claudeai.directory/launches/mail-that-matters)"
+    '<a href="https://www.claudeai.directory/launches/mail-that-matters" target="_blank" rel="noopener">'
+    '<img src="https://www.claudeai.directory/badge/mail-that-matters" '
+    'alt="mail-that-matters - Listed on Claude AI Directory" width="220" height="54" /></a>'
 )
 ZERO_DEPS_EN = "Zero dependencies: Python standard library only."
 ZERO_DEPS_PT = "Zero dependências: só a biblioteca padrão do Python."
