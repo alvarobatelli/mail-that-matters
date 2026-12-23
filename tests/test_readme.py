@@ -14,6 +14,12 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 TRANSCRIPT = ROOT / "docs" / "demo-transcript.md"
 PLUGIN = ROOT / ".claude-plugin" / "plugin.json"
 
+# The directory checks for its own snippet, so this line stays exactly as they give it.
+DIRECTORY_BADGE = (
+    "[![mail-that-matters - Listed on Claude AI Directory]"
+    "(https://www.claudeai.directory/badge/mail-that-matters)]"
+    "(https://www.claudeai.directory/launches/mail-that-matters)"
+)
 ZERO_DEPS_EN = "Zero dependencies: Python standard library only."
 ZERO_DEPS_PT = "Zero dependências: só a biblioteca padrão do Python."
 
@@ -194,7 +200,9 @@ class ReadmeTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for dash in ("\u2014", "\u2013"):
                 self.assertNotIn(dash, text, f"{path.name} has a dash character")
-            prose = "\n".join(line for line in text.splitlines() if not line.startswith("## "))  # `## 1.0.0 - date`
+            prose = "\n".join(line for line in text.splitlines()
+                              if not line.startswith("## ")  # `## 1.0.0 - date`
+                              and line != DIRECTORY_BADGE)
             self.assertNotRegex(prose, r"(?<=\w) - (?=\w)", f"{path.name} has a spaced hyphen between clauses")
 
 
