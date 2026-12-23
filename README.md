@@ -6,6 +6,8 @@ Ask your AI agent "what matters today?". It checks every account you connect, Gm
 
 Zero dependencies: Python standard library only.
 
+<a href="https://www.claudeai.directory/launches/mail-that-matters" target="_blank" rel="noopener"><img src="https://www.claudeai.directory/badge/mail-that-matters" alt="mail-that-matters, listed on Claude AI Directory" width="220" height="54" /></a>
+
 Here is the kind of answer you get (an example with made-up mail):
 
 ```
